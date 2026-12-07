@@ -40,7 +40,7 @@ const sumStock = stock => stock.reduce((sum, count) => sum + count, 0);
 const capacity = id => sumStock(initialPool(id));
 const freshPool = id => ({stock:initialPool(id), result:null});
 const fresh = () => ({
-  version:saveVersion, chances:0, since:Date.now(),
+  version:saveVersion, chances:limit, since:Date.now(),
   pools:Object.fromEntries(Object.keys(pools).map(id => [id,freshPool(id)])),
   active:'work', pending:null, history:[]
 });
