@@ -1,40 +1,75 @@
-const prizes = [
-  {name:'準時下班桌燈', count:1, art:'lamp'},
-  {name:'會議結束馬克杯', count:3, art:'mug'},
-  {name:'午休貓咪頸枕', count:6, art:'pillow'},
-  {name:'先喝咖啡杯墊', count:15, art:'coaster'},
-  {name:'今日已讀貼紙組', count:25, art:'stickers'}
-];
 const pools = {
-  work: {name:'今天也有準時下班', art:'office', prizes},
+  work: {name:'今天也有準時下班', art:'office', prizes:[
+    {name:'準時下班桌燈', count:1, art:'lamp'},
+    {name:'會議結束馬克杯', count:1, art:'mug'},
+    {name:'午休貓咪頸枕', count:1, art:'pillow'},
+    {name:'先喝咖啡杯墊', count:10, art:'coaster'},
+    {name:'今日已讀貼紙組', count:15, art:'stickers'},
+    {name:'貓咪伸縮證件扣', count:22, art:'work-badge'},
+    {name:'貓掌桌面理線座', count:30, art:'work-cable'},
+    {name:'午睡貓咪便利貼', count:40, art:'work-memo'}
+  ]},
   tea: {name:'草莓茶水間', art:'tea-collection', prizes:[
-    {name:'草莓午後小夜燈', count:2, art:'tea-light'},
-    {name:'草莓拿鐵玻璃杯', count:4, art:'tea-latte'},
-    {name:'草莓午茶抱枕', count:8, art:'tea-cushion'},
-    {name:'雙草莓刺繡杯墊', count:14, art:'tea-mat'},
-    {name:'茶水間便條貼', count:22, art:'tea-notes'}
+    {name:'草莓午後小夜燈', count:1, art:'tea-light'},
+    {name:'草莓拿鐵玻璃杯', count:1, art:'tea-latte'},
+    {name:'草莓午茶抱枕', count:1, art:'tea-cushion'},
+    {name:'雙草莓刺繡杯墊', count:10, art:'tea-mat'},
+    {name:'茶水間便條貼', count:15, art:'tea-notes'},
+    {name:'草莓造型濾茶器', count:22, art:'tea-infuser'},
+    {name:'格紋草莓束口袋', count:30, art:'tea-pouch'},
+    {name:'草莓藤蔓紙膠帶', count:40, art:'tea-washi'}
+  ]},
+  snow: {name:'雪地動物', art:'snow-collection', prizes:[
+    {name:'圍巾小企鵝娃娃', count:1, art:'snow-penguin'},
+    {name:'北極熊陶瓷蓋杯', count:1, art:'snow-bear-mug'},
+    {name:'北極狐毛絨暖水袋', count:1, art:'snow-fox-warmer'},
+    {name:'小海豹壓克力鑰匙圈', count:10, art:'snow-seal-keyring'},
+    {name:'雪地動物貼紙組', count:15, art:'snow-stickers'},
+    {name:'企鵝毛帽鑰匙套', count:22, art:'snow-key-cover'},
+    {name:'雪花毛絨襪', count:30, art:'snow-socks'},
+    {name:'雪地動物索引貼', count:40, art:'snow-flags'}
   ]}
 };
 const interval = 600_000;
 const limit = 6;
 const saveKey = 'office-kuji-v1';
+const saveVersion = 2;
+const oldCapacity = {work:[1,3,6,15,25], tea:[2,4,8,14,22]};
 const initialPool = id => pools[id].prizes.map(prize => prize.count);
+const sumStock = stock => stock.reduce((sum, count) => sum + count, 0);
+const capacity = id => sumStock(initialPool(id));
 const freshPool = id => ({stock:initialPool(id), result:null});
 const fresh = () => ({
-  chances:0, since:Date.now(), pools:{work:freshPool('work'), tea:freshPool('tea')},
+  version:saveVersion, chances:0, since:Date.now(),
+  pools:Object.fromEntries(Object.keys(pools).map(id => [id,freshPool(id)])),
   active:'work', pending:null, history:[]
 });
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(saveKey));
     if (!data) return fresh();
-    if (data.pools) return data;
-    return {
-      ...fresh(), chances:data.chances, since:data.since,
-      pools:{work:{stock:data.pool,result:data.result}, tea:freshPool('tea')},
-      pending:data.pending === null ? null : {pool:'work', index:data.pending, locked:false, progress:0},
+    const game = data.pools ? data : {
+      ...data, active:'work', pools:{work:{stock:data.pool,result:data.result}},
+      pending:data.pending == null ? null : {pool:'work',index:data.pending,locked:false,progress:0},
       history:data.history.map(entry => ({...entry,pool:'work'}))
     };
+    for (const id of Object.keys(pools)) {
+      const previous = game.pools[id];
+      if (!previous) game.pools[id] = freshPool(id);
+      else if (game.version !== saveVersion && oldCapacity[id]) {
+        const withdrawn = oldCapacity[id].map((count,i) => count - previous.stock[i]);
+        const expanded = initialPool(id).map((count,i) => count - (withdrawn[i] ?? 0));
+        if (expanded.some(count => count < 0)) {
+          // Close a round that has already awarded more of a tier than the new allocation.
+          previous.stock = initialPool(id);
+          if (game.pending?.pool === id && game.pending.locked) previous.stock[game.pending.index]--;
+        } else {
+          previous.stock = expanded;
+        }
+      }
+    }
+    game.version = saveVersion;
+    return game;
   } catch { return fresh(); }
 }
 let state = load();
@@ -45,10 +80,13 @@ let revealing = false;
 let showResult = false;
 const screen = document.querySelector('#screen');
 const dialog = document.querySelector('#odds');
+const localPreview = location.protocol === 'file:' ||
+  ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+document.querySelector('[data-action="advance"]').hidden = !localPreview;
 const asset = name => 'assets/' + name + '.webp';
 const rank = index => String.fromCharCode(65 + index) + ' 賞';
 const current = () => state.pools[state.active];
-const remaining = (id = state.active) => state.pools[id].stock.reduce((sum, count) => sum + count, 0);
+const remaining = (id = state.active) => sumStock(state.pools[id].stock);
 const image = (name, alt = '') => '<img src="' + asset(name) + '" alt="' + alt + '" draggable="false">';
 const button = (action, label, style = 'soft', disabled = false) =>
   '<button class="' + style + '" data-action="' + action + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
@@ -91,14 +129,14 @@ function updateOdds() {
       ' 張 · 目前 ' + percent + '</small></div></div><ol class="board-slots">' + slots + '</ol></section>';
   }).join('');
   document.querySelector('#odds-list').innerHTML = '<div class="board-meta"><span>剩餘 ' + total +
-    '／50 張</span><span>開出的半券會貼在對應獎項</span></div>' + rows;
+    '／' + capacity(state.active) + ' 張</span><span>開出的半券會貼在對應獎項</span></div>' + rows;
 }
 function home() {
   const cards = Object.entries(pools).map(([id, pool]) => {
     const preview = pool.prizes.map(prize => '<li>' + image(prize.art, prize.name) + '</li>').join('');
     return '<article class="pool-card" data-pool="' + id + '">' + image(pool.art, pool.name) +
-      '<div class="pool-copy"><p class="kicker">剩餘 ' + remaining(id) + '／50 張</p><h2>' + pool.name +
-      '</h2><ul class="pool-prize-preview" aria-label="本池五款獎品">' + preview +
+      '<div class="pool-copy"><p class="kicker">剩餘 ' + remaining(id) + '／' + capacity(id) + ' 張</p><h2>' + pool.name +
+      '</h2><ul class="pool-prize-preview" aria-label="本池獎品">' + preview +
       '</ul><button class="primary" data-action="pool" data-pool="' + id + '">進入獎池</button></div></article>';
   }).join('');
   const resume = state.pending ? button('resume', '繼續處理「' + pools[state.pending.pool].name + '」的籤票') : '';
@@ -169,14 +207,14 @@ function pool() {
       image(prize.art,prize.name) + '</div><div class="actions">' + button('odds','看半券貼上獎項板') + button('records','查看獎品紀錄') +
       (total ? button('again','回到抽獎箱','primary') : button('reset','開啟下一輪','primary')) + '</div>';
   } else if (!total) {
-    content = '<h2>本輪抽完</h2><p class="hint">50 張籤都開獎了。</p>' + button('reset','開啟下一輪','primary');
+    content = '<h2>本輪抽完</h2><p class="hint">' + capacity(state.active) + ' 張籤都開獎了。</p>' + button('reset','開啟下一輪','primary');
   } else {
     content = boxArt() + '<p class="hint">' +
       (state.chances ? '在箱內滑動翻籤，點選想抽的那張票' : '等待下一次抽獎機會，仍可滑動翻籤') +
       '</p>' + button('draw','抽一張','primary',!state.chances);
   }
   return '<section class="game" data-pool="' + state.active + '">' + button('home','‹ 返回獎池','back') +
-    '<div class="game-head"><div><div class="kicker">剩餘 ' + total + '／50 張</div><h1>' +
+    '<div class="game-head"><div><div class="kicker">剩餘 ' + total + '／' + capacity(state.active) + ' 張</div><h1>' +
     selected.name + '</h1></div>' + button('odds','查看獎項板') + '</div><div class="stage" aria-label="抽獎區">' +
     content + '</div></section>';
 }
@@ -276,6 +314,7 @@ document.addEventListener('click', event => {
     case 'odds': updateOdds(); dialog.showModal(); break;
     case 'close': dialog.close(); break;
     case 'advance':
+      if (!localPreview) break;
       if (state.chances < limit) state.since -= interval;
       accrue();
       if (!state.pending || state.pending.pool !== state.active || page !== 'pool') render();

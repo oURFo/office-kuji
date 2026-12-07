@@ -152,3 +152,24 @@ h1,h2,h3,.brand{font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif TC","
   border-color:#e8ead3;border-radius:4px;box-shadow:inset 0 0 13px #3a694151
 }
 [data-pool="tea"] .loose-ticket,[data-pool="tea"] .flying-ticket{background-color:#d6e8d1}
+
+[data-pool="snow"]{
+  --box-front-art:url(assets/snow-box-front.webp);
+  --box-wall-art:url(assets/snow-box-wall.webp);
+  --ticket-cover-art:url(assets/snow-ticket-cover.webp);
+  --ticket-back-art:url(assets/snow-box-wall.webp);
+}
+.game[data-pool="snow"] .stage{background:#edf6fc;border-color:#cfdfef}
+.game[data-pool="snow"] .box-model{--box-w:clamp(160px,49vw,250px);--box-d:clamp(125px,41vw,198px);--wall-h:clamp(47px,13vw,72px)}
+[data-pool="snow"] .box-front,[data-pool="snow"] .box-back,[data-pool="snow"] .box-side{border-color:#eef9ff;box-shadow:inset 0 0 14px #325b8055}
+[data-pool="snow"] .box-front{background:var(--box-front-art) center/auto 108% no-repeat,var(--box-wall-art) center/cover}
+.pool-card[data-pool="snow"]{border-color:#d6e4ef;--line:#d6e4ef}
+.pool-card[data-pool="snow"] .pool-copy{background:#f4f9fd}
+.game[data-pool="snow"] .kicker,.pool-card[data-pool="snow"] .kicker{color:#385b7e}
+.game[data-pool="snow"] .primary,.pool-card[data-pool="snow"] .primary,[data-pool="snow"] .prize-ink b{background:#385b7e}
+[data-pool="snow"] .prize-ink b{border-color:#c5dff0}
+.game[data-pool="snow"] .soft,[data-pool="snow"] .tear-tab{background:#e1eef8;color:#385b7e}
+[data-pool="snow"] .board-slot.filled{background:#e1eef8 var(--ticket-cover-art) center/100% 100%}
+[data-pool="snow"] .board-slot.filled b{color:#385b7e}
+.pool-prize-preview{grid-template-columns:repeat(4,minmax(0,1fr));max-width:290px}
+.pool-card[data-pool="snow"]>img{object-position:center 67%}
