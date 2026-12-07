@@ -82,7 +82,7 @@ const screen = document.querySelector('#screen');
 const dialog = document.querySelector('#odds');
 const localPreview = location.protocol === 'file:' ||
   ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-document.querySelector('[data-action="advance"]').hidden = !localPreview;
+
 const asset = name => 'assets/' + name + '.webp';
 const rank = index => String.fromCharCode(65 + index) + ' 賞';
 const current = () => state.pools[state.active];
@@ -90,6 +90,9 @@ const remaining = (id = state.active) => sumStock(state.pools[id].stock);
 const image = (name, alt = '') => '<img src="' + asset(name) + '" alt="' + alt + '" draggable="false">';
 const button = (action, label, style = 'soft', disabled = false) =>
   '<button class="' + style + '" data-action="' + action + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
+if (localPreview) {
+  document.querySelector('.wallet').insertAdjacentHTML('beforeend', button('advance','測試快轉 +10 分鐘','test'));
+}
 function accrue(now = Date.now()) {
   if (state.chances >= limit) return;
   const gained = Math.floor((now - state.since) / interval);
