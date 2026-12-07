@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff5f6">
+<title>上班一番賞</title>
+<link rel="stylesheet" href="style.css?v=tea-collection">
+<script src="game.js?v=tea-collection" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <button class="brand" data-action="home"><img src="assets/box.webp" alt="">上班一番賞</button>
+    <nav aria-label="主要導覽">
+      <button data-action="home" id="home-tab">抽獎池</button>
+      <button data-action="records" id="records-tab">獎品紀錄</button>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="wallet" aria-label="抽獎機會">
+    <div class="wallet-count"><span>抽獎機會</span> <strong id="count">0</strong><small>／6</small></div>
+    <span id="clock"></span>
+    <button class="test" data-action="advance">測試快轉 +10 分鐘</button>
+  </section>
+  <div id="screen"></div>
+</main>
+<dialog id="odds" aria-labelledby="odds-title">
+  <div class="dialog-head"><h2 id="odds-title">獎項與機率</h2><button data-action="close" aria-label="關閉">×</button></div>
+  <div id="odds-list"></div>
+</dialog>
+</body>
+</html>
