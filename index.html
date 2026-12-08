@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff5f6">
 <title>上班一番賞</title>
-<link rel="stylesheet" href="style.css?v=collection-coins">
-<script src="game.js?v=collection-coins" defer></script>
+<link rel="stylesheet" href="style.css?v=glass-cabinet">
+<script src="game.js?v=glass-cabinet" defer></script>
 </head>
 <body>
 <header class="top">
@@ -15,7 +15,7 @@
     <nav aria-label="主要導覽">
       <button data-action="home" id="home-tab">抽獎池</button>
       <button data-action="records" id="records-tab">獎品紀錄</button>
-      <button data-action="collection" id="collection-tab">收藏櫃</button>
+      <button class="menu-toggle" data-action="menu" aria-haspopup="dialog" aria-controls="side-menu">☰ 選單</button>
     </nav>
   </div>
 </header>
@@ -29,6 +29,12 @@
   <div id="screen"></div>
   <footer class="site-footer"><button class="soft" data-action="catalog">查看所有一番賞</button></footer>
 </main>
+<dialog id="side-menu" aria-labelledby="side-menu-title">
+  <div class="side-menu-body">
+    <div class="dialog-head"><h2 id="side-menu-title">選單</h2><button data-action="menu-close" aria-label="關閉選單">×</button></div>
+    <button class="menu-item" data-action="collection" id="collection-tab">收藏櫃 <span aria-hidden="true">›</span></button>
+  </div>
+</dialog>
 <dialog id="odds" aria-labelledby="odds-title">
   <div class="dialog-head"><h2 id="odds-title">獎項與機率</h2><button data-action="close" aria-label="關閉">×</button></div>
   <div id="odds-list"></div>

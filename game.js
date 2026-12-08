@@ -88,6 +88,25 @@ const fresh = () => ({
   pools:Object.fromEntries([...permanentIds,daily.id].map(id => [id,freshPool(id)])),
   active:'work', pending:null, history:[]
 });
+function nextCabinetSlot(occupied) {
+  let slot = 0;
+  while (occupied.has(slot)) slot++;
+  return slot;
+}
+function cabinetItems(game) {
+  const items = new Map();
+  const unplaced = [];
+  for (const reward of game.history) {
+    if (reward.status !== 'collected') continue;
+    if (!Number.isSafeInteger(reward.slot) || reward.slot < 0 || items.has(reward.slot)) unplaced.push(reward);
+    else items.set(reward.slot,reward);
+  }
+  for (const reward of unplaced) {
+    reward.slot = nextCabinetSlot(items);
+    items.set(reward.slot,reward);
+  }
+  return items;
+}
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(saveKey));
@@ -115,6 +134,7 @@ function load() {
     if (!game.pools[daily.id]) game.pools[daily.id] = freshPool(daily.id);
     if (!game.pools[game.active] || !poolInfo(game.active)) game.active = game.pending?.pool ?? 'work';
     game.version = saveVersion;
+    cabinetItems(game);
     return game;
   } catch { return fresh(); }
 }
@@ -124,8 +144,10 @@ let page = ['home','pool','records','catalog','collection'].includes(requestedPa
   state.pending ? 'pool' : 'home';
 let revealing = false;
 let showResult = false;
+let cabinetSelection = null;
 const screen = document.querySelector('#screen');
 const dialog = document.querySelector('#odds');
+const sideMenu = document.querySelector('#side-menu');
 const localPreview = location.protocol === 'file:' ||
   ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 
@@ -352,22 +374,74 @@ function records() {
   return '<div class="section-head"><h2>獎品紀錄</h2><span>共取得 ' + state.history.length +
     ' 件</span></div><div class="list">' + (list || '<p class="empty">還沒有獎品。開出的獎品會記錄在這裡。</p>') + '</div>';
 }
+const cabinetRows = 3;
+function cabinetColumnCount(items) {
+  const last = Array.from(items.keys()).reduce((highest,slot) => Math.max(highest,slot),-1);
+  return Math.max(2,state.cabinetColumns ?? 0,Math.ceil((last + 1) / cabinetRows));
+}
 function collection() {
-  const shelf = state.history.filter(reward => reward.status === 'collected');
-  const cards = shelf.map(reward => {
-    const pool = poolInfo(reward.pool);
-    const prize = pool.prizes[reward.index];
-    return '<li class="collection-item">' + image(prize.art,prize.name) + '<div><p class="kicker">' +
-      rank(reward.index) + '</p><h3>' + prize.name + '</h3><small>' + pool.name + '</small></div></li>';
+  const items = cabinetItems(state);
+  const columns = cabinetColumnCount(items);
+  const itemName = reward => poolInfo(reward.pool).prizes[reward.index].name;
+  const groups = Array.from({length:columns},(_,column) => {
+    const cells = Array.from({length:cabinetRows},(_,row) => {
+      const slot = column * cabinetRows + row;
+      const reward = items.get(slot);
+      const prize = reward && poolInfo(reward.pool).prizes[reward.index];
+      const label = '第 ' + (column + 1) + ' 組第 ' + (row + 1) + ' 格，' + (prize ? prize.name : '空櫃');
+      return '<button class="cabinet-slot" data-action="cabinet-slot" data-slot="' + slot +
+        '" aria-label="' + label + '" aria-pressed="' + (cabinetSelection === slot) +
+        '"' + (!prize && cabinetSelection === null ? ' aria-disabled="true"' : '') + '>' +
+        (prize ? image(prize.art) + '<span class="cabinet-label">' + prize.name + '</span>' :
+          '<span class="cabinet-empty">' + (cabinetSelection === null ? '空櫃' : '放到這裡') + '</span>') + '</button>';
+    }).join('');
+    return '<div class="cabinet-column" role="group" aria-label="第 ' + (column + 1) + ' 組">' + cells + '</div>';
   }).join('');
-  return '<div class="section-head"><h1>收藏櫃</h1><span>已收藏 ' + shelf.length + ' 款</span></div>' +
-    (cards ? '<ul class="collection-grid">' + cards + '</ul>' :
-      '<p class="empty">收藏櫃還是空的。開獎後可將喜歡的獎品放進來。</p>');
+  const selected = items.get(cabinetSelection);
+  return '<div class="section-head"><h1>收藏櫃</h1><span>已收藏 ' + items.size + ' 款</span></div>' +
+    '<p class="cabinet-instructions" role="status">' + (selected ?
+      '已選取「' + itemName(selected) + '」。點空格移動，點另一件交換位置。' :
+      '點獎品即可調整位置，往右滑可以看更多櫃子。') + '</p>' +
+    '<div class="cabinet-room"><div class="cabinet-scroll" tabindex="0" aria-label="可橫向捲動的收藏櫃">' +
+    '<div class="cabinet-track">' + groups +
+    '<button class="cabinet-add soft" data-action="cabinet-extend">＋ 新增一組</button></div></div></div>';
+}
+function handleCabinet(target,action) {
+  const slot = Number(target.dataset.slot);
+  if (action === 'cabinet-extend') {
+    state.cabinetColumns = cabinetColumnCount(cabinetItems(state)) + 1;
+    save();
+    render();
+    const scroll = screen.querySelector('.cabinet-scroll');
+    scroll.scrollLeft = scroll.scrollWidth;
+    return;
+  }
+  if (!Number.isSafeInteger(slot) || slot < 0) return;
+  const items = cabinetItems(state);
+  if (slot >= cabinetColumnCount(items) * cabinetRows) return;
+  if (cabinetSelection === slot) cabinetSelection = null;
+  else if (cabinetSelection === null) {
+    if (!items.has(slot)) return;
+    cabinetSelection = slot;
+  } else {
+    const from = items.get(cabinetSelection);
+    const to = items.get(slot);
+    if (from) {
+      from.slot = slot;
+      if (to) to.slot = cabinetSelection;
+      save();
+    }
+    cabinetSelection = null;
+  }
+  render();
+  screen.querySelector('[data-slot="' + slot + '"]')?.focus({preventScroll:true});
 }
 function disposeReward(index,status) {
   const reward = state.history[index];
   if (!reward || reward.status || (status === 'collected' && collected(reward))) return;
+  const slot = status === 'collected' ? nextCabinetSlot(cabinetItems(state)) : null;
   reward.status = status;
+  if (slot !== null) reward.slot = slot;
   save();
 }
 function handleReward(target,action) {
@@ -393,6 +467,7 @@ function handleReward(target,action) {
   else apply();
 }
 function render() {
+  const cabinetScroll = page === 'collection' ? screen.querySelector('.cabinet-scroll')?.scrollLeft : null;
   updateWallet();
   updateCountdown();
   document.querySelector('#coins').textContent = state.history.reduce((total,reward) =>
@@ -401,10 +476,13 @@ function render() {
   document.querySelector('#home-tab').setAttribute('aria-current', page === 'home' || page === 'pool');
   document.querySelector('#records-tab').setAttribute('aria-current', page === 'records');
   screen.innerHTML = page === 'pool' ? pool() : page === 'records' ? records() : page === 'catalog' ? catalog() : page === 'collection' ? collection() : home();
+  if (cabinetScroll != null) screen.querySelector('.cabinet-scroll').scrollLeft = cabinetScroll;
   if (dialog.open) updateOdds();
   attachGestures();
 }
 function navigate(next) {
+  if (sideMenu.open) sideMenu.close();
+  cabinetSelection = null;
   page = next;
   showResult = false;
   history.replaceState(null, '', '#' + next);
@@ -471,6 +549,9 @@ document.addEventListener('click', event => {
   accrue();
   switch (action) {
     case 'home': case 'records': case 'catalog': case 'collection': navigate(action); break;
+    case 'menu': sideMenu.showModal(); return;
+    case 'menu-close': sideMenu.close(); return;
+    case 'cabinet-slot': case 'cabinet-extend': handleCabinet(target,action); return;
     case 'collect': case 'sell': handleReward(target,action); return;
     case 'pool':
       updateDaily();
@@ -507,6 +588,9 @@ document.addEventListener('click', event => {
       break;
   }
   save();
+});
+sideMenu.addEventListener('click',event => {
+  if (event.target === sideMenu) sideMenu.close();
 });
 let audio;
 function sound(duration) {
