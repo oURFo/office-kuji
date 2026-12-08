@@ -418,8 +418,8 @@ function decorationPosition(item) {
 }
 function cabinetScene(reward,slot,editable = false) {
   const prize = reward && poolInfo(reward.pool).prizes[reward.index];
-  const item = prize ? '<img class="cabinet-object" alt="' + prize.name + '" src="' + asset(prize.art) +
-    '" style="--object-mask:url(assets/cabinet-masks/' + prize.art + '.png)">' : '';
+  const item = prize ? '<img class="cabinet-object" alt="' + prize.name + '" src="assets/cabinet-cutouts/' +
+    prize.art + '.webp">' : '';
   const ornaments = (state.decorations ?? []).map((decoration,index) => {
     if (decoration.slot !== slot) return '';
     const product = decorationShop[decoration.kind];

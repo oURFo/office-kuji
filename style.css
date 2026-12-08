@@ -243,11 +243,11 @@ dialog[style*="--daily-color"] .board-slot.filled{background:var(--daily-color) 
 .cabinet-zoom:hover{background:#fff1f5}
 .cabinet-scene{position:absolute;inset:0;display:block;pointer-events:none}
 .cabinet-scene .cabinet-object{position:absolute;object-fit:contain;filter:drop-shadow(0 3px 4px #74475a42)}
-.cabinet-scene .cabinet-object{inset:auto auto 12% 50%;transform:translateX(-50%);width:auto;height:auto;max-width:62%;max-height:73%;-webkit-mask:var(--object-mask) center/100% 100% no-repeat;mask:var(--object-mask) center/100% 100% no-repeat}
+.cabinet-scene .cabinet-object{inset:auto auto 12% 50%;transform:translateX(-50%);display:block;width:62%;height:73%;max-width:none}
 #cabinet-detail{width:min(670px,calc(100% - 20px));max-height:91dvh;padding:0 15px 15px;border-radius:19px}
 .cabinet-preview{position:relative;isolation:isolate;height:clamp(180px,39vh,355px);overflow:hidden;border:1px solid #e4b6c9;border-bottom:5px solid #dbadc1;border-radius:13px;background:linear-gradient(0deg,#fff0f5a1,#fff4),url(assets/cabinet-room.webp) center/cover}
 .cabinet-preview .cabinet-label{left:50%;transform:translateX(-50%);font-size:.82rem}
-.cabinet-preview .cabinet-object{max-width:61%;max-height:77%}
+.cabinet-preview .cabinet-object{width:61%;height:77%}
 .decor-spots,.decor-move{margin-top:9px}
 .decor-feedback{margin:12px 0;color:var(--muted);font-size:.88rem}
 .decor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
