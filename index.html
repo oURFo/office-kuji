@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff5f6">
 <title>上班一番賞</title>
-<link rel="stylesheet" href="style.css?v=larger-cabinet">
-<script src="game.js?v=glass-cabinet" defer></script>
+<link rel="stylesheet" href="style.css?v=cabinet-decor">
+<script src="game.js?v=cabinet-decor" defer></script>
 </head>
 <body>
 <header class="top">
@@ -34,6 +34,10 @@
     <div class="dialog-head"><h2 id="side-menu-title">選單</h2><button data-action="menu-close" aria-label="關閉選單">×</button></div>
     <button class="menu-item" data-action="collection" id="collection-tab">收藏櫃 <span aria-hidden="true">›</span></button>
   </div>
+</dialog>
+<dialog id="cabinet-detail" aria-labelledby="cabinet-detail-title">
+  <div class="dialog-head"><h2 id="cabinet-detail-title">單櫃展示</h2><button data-action="cabinet-detail-close" aria-label="關閉單櫃">×</button></div>
+  <div id="cabinet-editor"></div>
 </dialog>
 <dialog id="odds" aria-labelledby="odds-title">
   <div class="dialog-head"><h2 id="odds-title">獎項與機率</h2><button data-action="close" aria-label="關閉">×</button></div>

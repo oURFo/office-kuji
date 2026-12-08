@@ -76,6 +76,15 @@ let daily = dailyPool();
 const interval = 600_000;
 const limit = 6;
 const saleValues = [10,8,6,2,1,1,1,1];
+const decorationShop = {
+  star:{name:'金色小星星',price:3},
+  blossom:{name:'櫻花小花瓶',price:5},
+  bow:{name:'莓粉蝴蝶結',price:3},
+  lantern:{name:'櫻花小提燈',price:8},
+  plant:{name:'粉盆小多肉',price:5},
+  books:{name:'迷你手帳',price:4}
+};
+const decorationSpots = ['左側','中間','右側'];
 const saveKey = 'office-kuji-v1';
 const saveVersion = 2;
 const oldCapacity = {work:[1,3,6,15,25], tea:[2,4,8,14,22]};
@@ -145,9 +154,13 @@ let page = ['home','pool','records','catalog','collection'].includes(requestedPa
 let revealing = false;
 let showResult = false;
 let cabinetSelection = null;
+let viewedCabinet = null;
+let selectedSpot = 0;
+let decorationNotice = '';
 const screen = document.querySelector('#screen');
 const dialog = document.querySelector('#odds');
 const sideMenu = document.querySelector('#side-menu');
+const cabinetDialog = document.querySelector('#cabinet-detail');
 const localPreview = location.protocol === 'file:' ||
   ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 
@@ -379,6 +392,21 @@ function cabinetColumnCount(items) {
   const last = Array.from(items.keys()).reduce((highest,slot) => Math.max(highest,slot),-1);
   return Math.max(2,state.cabinetColumns ?? 0,Math.ceil((last + 1) / cabinetRows));
 }
+function coinBalance() {
+  const earned = state.history.reduce((total,reward) =>
+    total + (reward.status === 'sold' ? saleValues[reward.index] : 0),0);
+  const spent = (state.decorations ?? []).reduce((total,item) => total + (decorationShop[item.kind]?.price ?? 0),0);
+  return earned - spent;
+}
+function cabinetScene(reward,slot) {
+  const prize = reward && poolInfo(reward.pool).prizes[reward.index];
+  const item = prize ? '<img class="cabinet-object" alt="' + prize.name + '" src="' + asset(prize.art) +
+    '" style="--object-mask:url(assets/cabinet-masks/' + prize.art + '.png)">' : '';
+  const ornaments = (state.decorations ?? []).filter(decoration => decoration.slot === slot).map(decoration =>
+    '<img class="cabinet-decoration spot-' + decoration.spot + '" alt="' + decorationShop[decoration.kind].name +
+    '" src="' + asset('decor-' + decoration.kind) + '">').join('');
+  return '<span class="cabinet-scene">' + item + ornaments + '</span>';
+}
 function collection() {
   const items = cabinetItems(state);
   const columns = cabinetColumnCount(items);
@@ -389,11 +417,15 @@ function collection() {
       const reward = items.get(slot);
       const prize = reward && poolInfo(reward.pool).prizes[reward.index];
       const label = '第 ' + (column + 1) + ' 組第 ' + (row + 1) + ' 格，' + (prize ? prize.name : '空櫃');
-      return '<button class="cabinet-slot" data-action="cabinet-slot" data-slot="' + slot +
+      const decorated = state.decorations?.some(item => item.slot === slot);
+      return '<div class="cabinet-cell"><button class="cabinet-slot" data-action="cabinet-slot" data-slot="' + slot +
         '" aria-label="' + label + '" aria-pressed="' + (cabinetSelection === slot) +
-        '"' + (!prize && cabinetSelection === null ? ' aria-disabled="true"' : '') + '>' +
-        (prize ? image(prize.art) + '<span class="cabinet-label">' + prize.name + '</span>' :
-          '<span class="cabinet-empty">' + (cabinetSelection === null ? '空櫃' : '放到這裡') + '</span>') + '</button>';
+        '"' + (!prize && cabinetSelection === null ? ' aria-disabled="true"' : '') + '>' + cabinetScene(reward,slot) +
+        (prize ? '<span class="cabinet-label">' + prize.name + '</span>' :
+          (!decorated || cabinetSelection !== null ?
+            '<span class="cabinet-empty">' + (cabinetSelection === null ? '空櫃' : '放到這裡') + '</span>' : '')) +
+        '</button><button class="cabinet-zoom" data-action="cabinet-zoom" data-slot="' + slot +
+        '" aria-label="放大查看' + label + '">🔍</button></div>';
     }).join('');
     return '<div class="cabinet-column" role="group" aria-label="第 ' + (column + 1) + ' 組">' + cells + '</div>';
   }).join('');
@@ -406,8 +438,101 @@ function collection() {
     '<div class="cabinet-track">' + groups +
     '<button class="cabinet-add soft" data-action="cabinet-extend">＋ 新增一組</button></div></div></div>';
 }
+function renderCabinetDetail() {
+  const heading = document.querySelector('#cabinet-detail-title');
+  const reward = cabinetItems(state).get(viewedCabinet);
+  const prize = reward && poolInfo(reward.pool).prizes[reward.index];
+  const labels = ['左','中','右'];
+  heading.textContent = '第 ' + (Math.floor(viewedCabinet / cabinetRows) + 1) + ' 組 · 第 ' +
+    (viewedCabinet % cabinetRows + 1) + ' 格';
+  const decorations = state.decorations ?? [];
+  const placed = decorations.filter(item => item.slot === viewedCabinet);
+  const current = placed.find(item => item.spot === selectedSpot);
+  const available = decorations.map((item,index) => ({item,index})).filter(({item}) => item.slot === null);
+  const spots = decorationSpots.map((label,spot) => {
+    const object = placed.find(item => item.spot === spot);
+    return '<button class="soft decor-spot" data-action="decor-spot" data-spot="' + spot +
+      '" aria-pressed="' + (spot === selectedSpot) + '">' + labels[spot] + ' · ' +
+      (object ? decorationShop[object.kind].name : '空位') + '</button>';
+  }).join('');
+  const inventory = available.length ? '<h3>已購買的小物</h3><div class="decor-grid">' +
+    available.map(({item,index}) => decorationTile(item.kind,'decor-place',index,'擺到這裡',Boolean(current))).join('') +
+    '</div>' : '';
+  const options = Object.entries(decorationShop).map(([kind,product]) =>
+    decorationTile(kind,'decor-buy',kind,'購買 · ' + product.price + ' 金幣',coinBalance() < product.price)).join('');
+  const moveOptions = current ? '<div class="actions decor-move">' +
+    decorationSpots.map((label,spot) => spot === selectedSpot ? '' :
+      '<button class="soft" data-action="decor-move" data-spot="' + spot + '">移到' + label + '</button>').join('') +
+    button('decor-remove','收回小物') + '</div>' : '';
+  document.querySelector('#cabinet-editor').innerHTML =
+    '<div class="cabinet-preview">' + cabinetScene(reward,viewedCabinet) +
+    (prize ? '<span class="cabinet-label">' + prize.name + '</span>' : '') + '</div>' +
+    '<div class="actions decor-spots" aria-label="裝飾位置">' + spots + '</div>' + moveOptions +
+    '<p class="decor-feedback" role="status">' + (decorationNotice || '選擇左、中、右其中一個位置擺放小物。') +
+    '</p>' + inventory + '<div class="section-head decor-shop-heading"><h3>裝飾小物</h3><span>金幣 ' +
+    coinBalance() + '</span></div><div class="decor-grid">' + options + '</div>';
+}
+function decorationTile(kind,action,id,label,disabled) {
+  const product = decorationShop[kind];
+  return '<div class="decor-option">' + image('decor-' + kind) + '<strong>' + product.name +
+    '</strong><button class="soft" data-action="' + action + '" data-item="' + id + '"' +
+    (disabled ? ' disabled' : '') + '>' + label + '</button></div>';
+}
+function handleDecoration(target,action) {
+  if (viewedCabinet === null || !cabinetDialog.open) return;
+  const slot = viewedCabinet;
+  const spot = selectedSpot;
+  const destination = Number(target.dataset.spot);
+  const itemId = target.dataset.item;
+  if (action === 'decor-spot') {
+    if (!decorationSpots[destination]) return;
+    selectedSpot = destination;
+    decorationNotice = '';
+    renderCabinetDetail();
+    return;
+  }
+  withLatestRewards(() => {
+    if (!cabinetDialog.open || viewedCabinet !== slot) return;
+    const decorations = state.decorations ??= [];
+    const current = decorations.find(item => item.slot === slot && item.spot === spot);
+    if (action === 'decor-buy') {
+      const product = Object.hasOwn(decorationShop,itemId) && decorationShop[itemId];
+      if (!product || coinBalance() < product.price) return;
+      decorations.push({kind:itemId,slot:current ? null : slot,spot});
+      decorationNotice = current ? '已購買，放在小物庫存。' : '已購買並擺放在' + decorationSpots[spot] + '。';
+    } else if (action === 'decor-place') {
+      const item = decorations[Number(itemId)];
+      if (!item || item.slot !== null || current) return;
+      item.slot = slot;
+      item.spot = spot;
+      decorationNotice = '已擺放在' + decorationSpots[spot] + '。';
+    } else if (action === 'decor-remove') {
+      if (!current) return;
+      current.slot = null;
+      decorationNotice = '已收回小物，可在其他櫃子重新擺放。';
+    } else if (action === 'decor-move') {
+      if (!current || !decorationSpots[destination] || spot === destination) return;
+      const other = decorations.find(item => item.slot === slot && item.spot === destination);
+      if (other) other.spot = spot;
+      current.spot = destination;
+      selectedSpot = destination;
+      decorationNotice = other ? '已交換小物位置。' : '已移到' + decorationSpots[destination] + '。';
+    }
+    save();
+    render();
+  });
+}
 function handleCabinet(target,action) {
   const slot = Number(target.dataset.slot);
+  if (action === 'cabinet-zoom') {
+    if (!Number.isSafeInteger(slot) || slot < 0 || slot >= cabinetColumnCount(cabinetItems(state)) * cabinetRows) return;
+    viewedCabinet = slot;
+    selectedSpot = 0;
+    decorationNotice = '';
+    renderCabinetDetail();
+    cabinetDialog.showModal();
+    return;
+  }
   if (action === 'cabinet-extend') {
     state.cabinetColumns = cabinetColumnCount(cabinetItems(state)) + 1;
     save();
@@ -450,9 +575,7 @@ function handleReward(target,action) {
   const expected = state.history[index];
   if (!expected) return;
   const group = target.closest('[data-reward-group]')?.dataset.rewardGroup;
-  const apply = () => {
-    // Read the latest save while holding the lock so two tabs cannot sell the same reward twice.
-    try { if (localStorage.getItem(saveKey)) state = load(); } catch {}
+  withLatestRewards(() => {
     const reward = state.history[index];
     if (reward && reward.date === expected.date && rewardKey(reward) === rewardKey(expected)) {
       disposeReward(index,action === 'collect' ? 'collected' : 'sold');
@@ -462,6 +585,12 @@ function handleReward(target,action) {
       const details = [...screen.querySelectorAll('[data-reward-group]')].find(item => item.dataset.rewardGroup === group);
       if (details) details.open = true;
     }
+  });
+}
+function withLatestRewards(change) {
+  const apply = () => {
+    try { if (localStorage.getItem(saveKey)) state = load(); } catch {}
+    change();
   };
   if (navigator.locks) void navigator.locks.request(saveKey + ':reward',apply).catch(apply);
   else apply();
@@ -470,14 +599,14 @@ function render() {
   const cabinetScroll = page === 'collection' ? screen.querySelector('.cabinet-scroll')?.scrollLeft : null;
   updateWallet();
   updateCountdown();
-  document.querySelector('#coins').textContent = state.history.reduce((total,reward) =>
-    total + (reward.status === 'sold' ? saleValues[reward.index] : 0),0);
+  document.querySelector('#coins').textContent = coinBalance();
   document.querySelector('#collection-tab').setAttribute('aria-current', page === 'collection');
   document.querySelector('#home-tab').setAttribute('aria-current', page === 'home' || page === 'pool');
   document.querySelector('#records-tab').setAttribute('aria-current', page === 'records');
   screen.innerHTML = page === 'pool' ? pool() : page === 'records' ? records() : page === 'catalog' ? catalog() : page === 'collection' ? collection() : home();
   if (cabinetScroll != null) screen.querySelector('.cabinet-scroll').scrollLeft = cabinetScroll;
   if (dialog.open) updateOdds();
+  if (cabinetDialog.open) renderCabinetDetail();
   attachGestures();
 }
 function navigate(next) {
@@ -551,7 +680,10 @@ document.addEventListener('click', event => {
     case 'home': case 'records': case 'catalog': case 'collection': navigate(action); break;
     case 'menu': sideMenu.showModal(); return;
     case 'menu-close': sideMenu.close(); return;
-    case 'cabinet-slot': case 'cabinet-extend': handleCabinet(target,action); return;
+    case 'cabinet-slot': case 'cabinet-extend': case 'cabinet-zoom': handleCabinet(target,action); return;
+    case 'cabinet-detail-close': cabinetDialog.close(); return;
+    case 'decor-spot': case 'decor-buy': case 'decor-place': case 'decor-remove': case 'decor-move':
+      handleDecoration(target,action); return;
     case 'collect': case 'sell': handleReward(target,action); return;
     case 'pool':
       updateDaily();
@@ -591,6 +723,11 @@ document.addEventListener('click', event => {
 });
 sideMenu.addEventListener('click',event => {
   if (event.target === sideMenu) sideMenu.close();
+});
+cabinetDialog.addEventListener('close',() => {
+  const zoom = screen.querySelector('[data-action="cabinet-zoom"][data-slot="' + viewedCabinet + '"]');
+  viewedCabinet = null;
+  zoom?.focus({preventScroll:true});
 });
 let audio;
 function sound(duration) {
