@@ -500,10 +500,10 @@ function renderCabinetDetail() {
   const edit = size !== null ?
     '<div class="decor-edit"><label for="decor-size">飾品大小</label><input id="decor-size" type="range" min="50" max="160" step="5" value="' +
       size + '"><output id="decor-size-value" for="decor-size">' + size + '%</output>' +
-      button('decor-remove','刪除飾品','danger-action') + '</div>' : '';
+      button('decor-remove','刪除飾品','danger-action') + button('decor-done','完成編輯','primary') + '</div>' : '';
   const removePrize = prize ? '<div class="actions prize-removal">' + button('cabinet-reward-remove','移除藏品','danger-action') + '</div>' : '';
   cabinetEditor.innerHTML =
-    '<div class="cabinet-preview editable-cabinet" aria-label="櫃內佈置區">' + cabinetScene(reward,viewedCabinet,true) +
+    '<div class="cabinet-preview editable-cabinet" tabindex="-1" aria-label="櫃內佈置區">' + cabinetScene(reward,viewedCabinet,true) +
     (prize ? '<span class="cabinet-label">' + prize.name + ' · 中層</span>' : '') + '</div>' +
     '<div class="actions decor-spots" aria-label="擺放深度">' + depths + '</div>' +
     (placed ? '<div class="actions decor-placed" aria-label="櫃內小物">' + placed + '</div>' : '') + edit + removePrize +
@@ -525,6 +525,14 @@ function handleDecoration(target,action) {
   const index = selectedDecoration;
   if (action === 'decor-select') {
     if (selectDecoration(Number(itemId))) renderCabinetDetail();
+    return;
+  }
+  if (action === 'decor-done') {
+    decorDrag = null;
+    selectedDecoration = null;
+    decorationNotice = '已完成編輯。點選飾品可再調整。';
+    renderCabinetDetail();
+    cabinetEditor.querySelector('.editable-cabinet')?.focus({preventScroll:true});
     return;
   }
   if (action === 'decor-depth' && !Object.hasOwn(cabinetDepths,depth)) return;
@@ -645,7 +653,7 @@ function moveDecoration(index,x,y,restoreFocus = false) {
     if (!cabinetDialog.open || viewedCabinet !== slot || item?.slot !== slot) return;
     item.x = clampDecorationCoordinate(x);
     item.y = clampDecorationCoordinate(y);
-    selectDecoration(index);
+    if (selectedDecoration === index) selectDecoration(index);
     save();
     render();
     if (restoreFocus) cabinetEditor.querySelector('[data-decoration="' + index + '"]')?.focus({preventScroll:true});
@@ -873,7 +881,7 @@ document.addEventListener('click', event => {
     case 'cabinet-reward-remove': case 'decor-remove': prepareCabinetRemoval(action); return;
     case 'cabinet-warning-cancel': cabinetWarning.close(); return;
     case 'cabinet-warning-confirm': confirmCabinetRemoval(); return;
-    case 'decor-select': case 'decor-depth': case 'decor-buy': case 'decor-place':
+    case 'decor-select': case 'decor-done': case 'decor-depth': case 'decor-buy': case 'decor-place':
       handleDecoration(target,action); return;
     case 'collect': case 'sell': handleReward(target,action); return;
     case 'pool':
