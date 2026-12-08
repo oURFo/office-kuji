@@ -227,13 +227,13 @@ dialog[style*="--daily-color"] .board-slot.filled{background:var(--daily-color) 
 .cabinet-room{border:1px solid #ebcdd9;border-radius:20px;background:#f8e4ec url(assets/cabinet-room.webp) center/cover no-repeat;box-shadow:inset 0 0 16px #8a3a5b18;overflow:hidden}
 .cabinet-scroll{overflow-x:auto;padding:15px 16px 18px;scrollbar-color:#b87890 #fbe5ed;scroll-snap-type:x proximity}
 .cabinet-track{display:flex;gap:10px;align-items:center;width:max-content;min-width:100%}
-.cabinet-column{flex:none;width:clamp(124px,19vw,174px);display:grid;grid-template-rows:repeat(3,clamp(93px,13vw,122px));gap:3px;scroll-snap-align:start;scroll-margin-left:16px}
+.cabinet-column{flex:none;width:clamp(206px,27vw,300px);display:grid;grid-template-rows:repeat(3,clamp(124px,18vh,178px));gap:5px;scroll-snap-align:start;scroll-margin-left:16px}
 .cabinet-slot{position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;padding:5px 6px;background:linear-gradient(110deg,#fff8 0 15%,#fff1 34% 70%,#fff5);border:1px solid #fff9;border-bottom:3px solid #daaabbac;border-radius:7px;box-shadow:inset 0 0 0 1px #ba819748,inset 0 -10px 15px #e9b1c847,0 3px 7px #803e5920}
 .cabinet-slot::after{content:"";position:absolute;z-index:1;pointer-events:none;inset:0;background:linear-gradient(124deg,#fff0 0 15%,#fff3 16%,#fff0 33%,#fff0 71%,#fff4 72%,#fff0 79%)}
 .cabinet-slot img{display:block;width:auto;height:100%;max-height:100%;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 .cabinet-slot[aria-pressed="true"]{outline:2px solid #963d63;outline-offset:-3px;background-color:#ffe9f2a1}
 .cabinet-slot[aria-disabled="true"]{cursor:default}
 .cabinet-label{position:absolute;z-index:2;bottom:4px;max-width:calc(100% - 8px);padding:2px 5px;background:#fffcf5ef;border-radius:4px;font-size:.7rem;font-weight:750;line-height:1.2}
-.cabinet-empty{color:#804862;font-size:.78rem;background:#fff9;padding:2px 7px;border-radius:10px}
+.cabinet-empty{color:#804862;font-size:.85rem;background:#fff9;padding:3px 9px;border-radius:10px}
 .cabinet-add{min-width:max-content;margin:0 4px;scroll-snap-align:end;box-shadow:0 2px 8px #73355133}
-@media(max-width:430px){.cabinet-scroll{padding:12px 10px}.cabinet-track{gap:7px}.cabinet-column{scroll-margin-left:10px}}
+@media(max-width:430px){.cabinet-scroll{padding:12px 10px}.cabinet-track{gap:7px}.cabinet-column{width:clamp(180px,70vw,300px);grid-template-rows:repeat(3,clamp(118px,18vh,153px));scroll-margin-left:10px}}
