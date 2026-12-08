@@ -259,3 +259,12 @@ dialog[style*="--daily-color"] .board-slot.filled{background:var(--daily-color) 
 .decor-option button{padding:0 6px;font-size:.76rem}
 .decor-shop-heading{margin-top:15px}
 @media(max-width:420px){.decor-spots,.decor-move{gap:4px}.decor-spots button,.decor-move button{padding-inline:8px;font-size:.82rem}}
+
+.decor-category{margin:0 0 15px}
+.decor-category h4{margin:0 0 7px;font-size:.91rem;color:var(--muted)}
+.cabinet-scene .cabinet-object{z-index:1}
+.cabinet-scene .cabinet-decoration{z-index:2}
+.cabinet-scene .cabinet-decoration[data-effect="ground"]{z-index:0;bottom:6%;width:34%;max-height:22%;filter:drop-shadow(0 2px 2px #4a583251)}
+.cabinet-scene .cabinet-decoration[data-effect="warm"]{filter:drop-shadow(0 0 5px #ffe8aa) drop-shadow(0 0 11px #ffb963b0)}
+.cabinet-scene .cabinet-decoration[data-effect="cool"]{filter:drop-shadow(0 0 5px #ede3ff) drop-shadow(0 0 11px #a98ce0aa)}
+.cabinet-scene .cabinet-decoration[data-effect="garland"]{top:12%;bottom:auto;width:33%;max-height:24%;filter:drop-shadow(0 0 4px #fff4c2) drop-shadow(0 0 8px #ffc96ed0)}

@@ -80,10 +80,17 @@ const decorationShop = {
   star:{name:'金色小星星',price:3},
   blossom:{name:'櫻花小花瓶',price:5},
   bow:{name:'莓粉蝴蝶結',price:3},
-  lantern:{name:'櫻花小提燈',price:8},
+  lantern:{name:'櫻花小提燈',price:8,category:'light',effect:'warm'},
   plant:{name:'粉盆小多肉',price:5},
-  books:{name:'迷你手帳',price:4}
+  books:{name:'迷你手帳',price:4},
+  mushroomLamp:{name:'暖光蘑菇燈',price:6,category:'light',effect:'warm'},
+  moonLamp:{name:'月牙夜燈',price:8,category:'light',effect:'cool'},
+  fairyLights:{name:'暖白小燈串',price:4,category:'light',effect:'garland'},
+  lawn:{name:'野花小草皮',price:2,category:'ground',effect:'ground'},
+  mossRocks:{name:'苔蘚造景石',price:3,category:'ground',effect:'ground'},
+  stonePath:{name:'花園踏石步道',price:5,category:'ground',effect:'ground'}
 };
+const decorationCategories = {light:'燈光',ground:'草皮與造景',general:'其他小物'};
 const decorationSpots = ['左側','中間','右側'];
 const saveKey = 'office-kuji-v1';
 const saveVersion = 2;
@@ -402,9 +409,11 @@ function cabinetScene(reward,slot) {
   const prize = reward && poolInfo(reward.pool).prizes[reward.index];
   const item = prize ? '<img class="cabinet-object" alt="' + prize.name + '" src="' + asset(prize.art) +
     '" style="--object-mask:url(assets/cabinet-masks/' + prize.art + '.png)">' : '';
-  const ornaments = (state.decorations ?? []).filter(decoration => decoration.slot === slot).map(decoration =>
-    '<img class="cabinet-decoration spot-' + decoration.spot + '" alt="' + decorationShop[decoration.kind].name +
-    '" src="' + asset('decor-' + decoration.kind) + '">').join('');
+  const ornaments = (state.decorations ?? []).filter(decoration => decoration.slot === slot).map(decoration => {
+    const product = decorationShop[decoration.kind];
+    return '<img class="cabinet-decoration spot-' + decoration.spot + '" data-effect="' + (product.effect ?? '') +
+      '" alt="' + product.name + '" src="' + asset('decor-' + decoration.kind) + '">';
+  }).join('');
   return '<span class="cabinet-scene">' + item + ornaments + '</span>';
 }
 function collection() {
@@ -458,8 +467,13 @@ function renderCabinetDetail() {
   const inventory = available.length ? '<h3>已購買的小物</h3><div class="decor-grid">' +
     available.map(({item,index}) => decorationTile(item.kind,'decor-place',index,'擺到這裡',Boolean(current))).join('') +
     '</div>' : '';
-  const options = Object.entries(decorationShop).map(([kind,product]) =>
-    decorationTile(kind,'decor-buy',kind,'購買 · ' + product.price + ' 金幣',coinBalance() < product.price)).join('');
+  const balance = coinBalance();
+  const options = Object.entries(decorationCategories).map(([category,label]) => {
+    const products = Object.entries(decorationShop).filter(([,product]) => (product.category ?? 'general') === category);
+    return '<section class="decor-category"><h4>' + label + '</h4><div class="decor-grid">' +
+      products.map(([kind,product]) => decorationTile(kind,'decor-buy',kind,'購買 · ' +
+        product.price + ' 金幣',balance < product.price)).join('') + '</div></section>';
+  }).join('');
   const moveOptions = current ? '<div class="actions decor-move">' +
     decorationSpots.map((label,spot) => spot === selectedSpot ? '' :
       '<button class="soft" data-action="decor-move" data-spot="' + spot + '">移到' + label + '</button>').join('') +
@@ -470,7 +484,7 @@ function renderCabinetDetail() {
     '<div class="actions decor-spots" aria-label="裝飾位置">' + spots + '</div>' + moveOptions +
     '<p class="decor-feedback" role="status">' + (decorationNotice || '選擇左、中、右其中一個位置擺放小物。') +
     '</p>' + inventory + '<div class="section-head decor-shop-heading"><h3>裝飾小物</h3><span>金幣 ' +
-    coinBalance() + '</span></div><div class="decor-grid">' + options + '</div>';
+    balance + '</span></div>' + options;
 }
 function decorationTile(kind,action,id,label,disabled) {
   const product = decorationShop[kind];
