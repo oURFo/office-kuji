@@ -173,3 +173,26 @@ h1,h2,h3,.brand{font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif TC","
 [data-pool="snow"] .board-slot.filled b{color:#385b7e}
 .pool-prize-preview{grid-template-columns:repeat(4,minmax(0,1fr));max-width:290px}
 .pool-card[data-pool="snow"]>img{object-position:center 67%}
+
+.daily-clock{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;border:1px solid var(--line);border-radius:13px;background:#f8e9ef;color:var(--ink);font-size:.85rem}
+.daily-clock strong{margin-left:4px;font-variant-numeric:tabular-nums;color:#823c59}
+.daily-feature{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);border-color:var(--daily-color);background:var(--daily-color)}
+.daily-feature>img{height:100%;min-height:230px;object-position:center 56%}
+.daily-feature .pool-copy{background:color-mix(in srgb,var(--daily-color) 45%,#fff);padding:clamp(18px,3vw,37px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.daily-feature .pool-prize-preview{width:100%;max-width:330px}
+.daily-feature h2{font-size:clamp(1.45rem,3.4vw,2.1rem)}
+.game[style*="--daily-color"] .stage{background:color-mix(in srgb,var(--daily-color) 61%,#fff)}
+.game[style*="--daily-color"] .box-side,.game[style*="--daily-color"] .box-back,.game[style*="--daily-color"] .box-floor{background:var(--daily-color);border-color:#fff4}
+.game[style*="--daily-color"] .box-front{background:var(--box-front-art) center 56%/cover;border-color:var(--daily-color)}
+dialog[style*="--daily-color"] .board-slot.filled{background:var(--daily-color) var(--ticket-cover-art) center/100% 100%}
+.site-footer{display:flex;justify-content:center;margin:26px 0 0;padding:15px 0 0;border-top:1px solid var(--line)}
+.site-footer button{font-size:.88rem}
+.catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:13px;padding:0;margin:0;list-style:none}
+.catalog-tile{display:flex;align-items:center;gap:11px;padding:10px;background:var(--paper);border:1px solid var(--line);border-radius:15px}
+.catalog-tile img{width:66px;aspect-ratio:1;object-fit:cover;border-radius:10px}
+.catalog-tile small{color:#844262;font-weight:800}
+.catalog-tile h3{margin:3px 0;font-size:1rem}
+.catalog-tile p{font-size:.79rem;color:var(--muted);line-height:1.4}
+.catalog-tile .primary{min-height:44px;margin-top:4px;padding:0 14px;font-size:.82rem}
+.catalog-idle{background:#eee;filter:grayscale(1)}
+@media(max-width:590px){.daily-feature{grid-template-columns:1fr}.daily-feature>img{min-height:0;height:auto;aspect-ratio:1.9}.catalog-grid{grid-template-columns:1fr 1fr}.catalog-tile{align-items:stretch;flex-direction:column}.catalog-tile img{width:100%;aspect-ratio:1.55}}

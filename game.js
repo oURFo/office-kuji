@@ -30,18 +30,61 @@ const pools = {
     {name:'雪地動物索引貼', count:40, art:'snow-flags'}
   ]}
 };
+const permanentIds = Object.keys(pools);
+const dailyCounts = [1,1,1,10,15,22,30,40];
+const reserve = {
+  sakura:['櫻花野餐','#f6d7e3',['賞櫻兔兔娃娃','櫻花野餐便當盒','櫻花手柄陶瓷杯','粉格野餐巾','櫻花花瓣鑰匙圈','兔兔琺瑯徽章','櫻花紙膠帶','落櫻貼紙組']],
+  cosmos:['星空觀測所','#dce1f5',['太空貓咪娃娃','月球小夜燈','銀河隨行杯','星座筆袋','小行星鑰匙圈','星星琺瑯徽章','銀河紙膠帶','行星貼紙組']],
+  forest:['蘑菇森林','#dfebd3',['蘑菇刺蝟娃娃','蘑菇桌燈','森林陶瓷杯','苔綠束口袋','橡實鑰匙圈','蕨葉琺瑯徽章','蘑菇紙膠帶','森林貼紙組']],
+  ocean:['夏日水族館','#d4edf0',['魟魚娃娃','水母氣氛燈','貝殼玻璃杯','珊瑚布袋','海馬鑰匙圈','貝殼琺瑯徽章','海浪紙膠帶','水族館貼紙組']],
+  bakery:['貓咪麵包坊','#f3dfcf',['可頌貓咪娃娃','麵包造型盤','擀麵棍隔熱手套','吐司收納袋','馬卡龍鑰匙圈','蝴蝶餅琺瑯徽章','糕點紙膠帶','麵包坊貼紙組']],
+  rain:['青蛙雨天咖啡館','#d7e9dc',['雨衣青蛙娃娃','小鴨手柄雨傘','雨滴馬克杯','青蛙束口袋','小雲朵鑰匙圈','黃色雨靴徽章','雨滴紙膠帶','雨天貼紙組']],
+  book:['貓頭鷹圖書館','#eadeec',['閱讀貓頭鷹娃娃','花布書套','貓頭鷹陶瓷杯','布製書籤組','迷你書本鑰匙圈','眼鏡琺瑯徽章','圖書館紙膠帶','貓頭鷹貼紙組']],
+  lemon:['檸檬汽水攤','#f1edcc',['檸檬小雞娃娃','檸檬水玻璃壺','檸檬切片玻璃杯','柑橘收納袋','檸檬鑰匙圈','汽水瓶徽章','檸檬紙膠帶','柑橘貼紙組']],
+  moon:['月兔祭典','#e7ddf4',['賞月兔兔娃娃','月兔小夜燈','月餅陶瓷盤','淡紫月亮袋','星兔鑰匙圈','月餅琺瑯徽章','夜空紙膠帶','祭典貼紙組']],
+  garden:['街角花店','#f0ddd5',['雛菊小貓娃娃','鬱金香陶瓷花器','花灑造型杯','植物圖案手提袋','鬱金香鑰匙圈','雛菊琺瑯徽章','植物紙膠帶','花店貼紙組']]
+};
+const reserveIds = Object.keys(reserve);
+for (const [id,[name,color,names]] of Object.entries(reserve)) {
+  pools[id] = {name,color,art:'daily-' + id + '-cover',prizes:names.map((name,i) =>
+    ({name,count:dailyCounts[i],art:'daily-' + id + '-' + (i + 1)}))};
+}
+const dayMs = 86_400_000;
+// Taipei 04:00 is 20:00 UTC on the previous calendar day.
+const dayOffset = 4 * 3_600_000;
+function dailyOrder(cycle) {
+  const order = [...reserveIds];
+  let seed = (Math.imul(cycle ^ 0x7f4a7c15,0x85ebca6b) | 1) >>> 0;
+  for (let i = order.length - 1; i > 0; i--) {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    const j = (seed >>> 0) % (i + 1);
+    [order[i],order[j]] = [order[j],order[i]];
+  }
+  return order;
+}
+function dailyPool(now = Date.now()) {
+  const day = Math.floor((now + dayOffset) / dayMs);
+  const cycle = Math.floor(day / reserveIds.length);
+  const order = dailyOrder(cycle);
+  if (order[0] === dailyOrder(cycle - 1).at(-1)) [order[0],order[1]] = [order[1],order[0]];
+  const theme = order[day - cycle * reserveIds.length];
+  return {id:day + ':' + theme,theme,next:(day + 1) * dayMs - dayOffset};
+}
+const themeId = id => id.split(':').at(-1);
+const poolInfo = id => pools[themeId(id)];
+let daily = dailyPool();
 const interval = 600_000;
 const limit = 6;
 const saveKey = 'office-kuji-v1';
 const saveVersion = 2;
 const oldCapacity = {work:[1,3,6,15,25], tea:[2,4,8,14,22]};
-const initialPool = id => pools[id].prizes.map(prize => prize.count);
+const initialPool = id => poolInfo(id).prizes.map(prize => prize.count);
 const sumStock = stock => stock.reduce((sum, count) => sum + count, 0);
 const capacity = id => sumStock(initialPool(id));
 const freshPool = id => ({stock:initialPool(id), result:null});
 const fresh = () => ({
   version:saveVersion, chances:limit, since:Date.now(),
-  pools:Object.fromEntries(Object.keys(pools).map(id => [id,freshPool(id)])),
+  pools:Object.fromEntries([...permanentIds,daily.id].map(id => [id,freshPool(id)])),
   active:'work', pending:null, history:[]
 });
 function load() {
@@ -53,7 +96,7 @@ function load() {
       pending:data.pending == null ? null : {pool:'work',index:data.pending,locked:false,progress:0},
       history:data.history.map(entry => ({...entry,pool:'work'}))
     };
-    for (const id of Object.keys(pools)) {
+    for (const id of permanentIds) {
       const previous = game.pools[id];
       if (!previous) game.pools[id] = freshPool(id);
       else if (game.version !== saveVersion && oldCapacity[id]) {
@@ -68,13 +111,15 @@ function load() {
         }
       }
     }
+    if (!game.pools[daily.id]) game.pools[daily.id] = freshPool(daily.id);
+    if (!game.pools[game.active] || !poolInfo(game.active)) game.active = game.pending?.pool ?? 'work';
     game.version = saveVersion;
     return game;
   } catch { return fresh(); }
 }
 let state = load();
 const requestedPage = location.hash.slice(1);
-let page = ['home','pool','records'].includes(requestedPage) ? requestedPage :
+let page = ['home','pool','records','catalog'].includes(requestedPage) ? requestedPage :
   state.pending ? 'pool' : 'home';
 let revealing = false;
 let showResult = false;
@@ -111,12 +156,13 @@ function updateWallet() {
   document.querySelector('#clock').textContent = state.chances === limit ? '已存滿抽獎機會' : '下次機會 ' + time;
 }
 function updateOdds() {
-  dialog.dataset.pool = state.active;
+  dialog.dataset.pool = themeId(state.active);
+  dialog.style.cssText = poolSkin(state.active);
   const pending = state.pending;
   const held = pending?.locked && pending.pool === state.active;
   const total = remaining() + Number(Boolean(held));
-  document.querySelector('#odds-title').textContent = pools[state.active].name + '｜獎項板';
-  const rows = pools[state.active].prizes.map((prize, i) => {
+  document.querySelector('#odds-title').textContent = poolInfo(state.active).name + '｜獎項板';
+  const rows = poolInfo(state.active).prizes.map((prize, i) => {
     const count = current().stock[i] + Number(Boolean(held && pending.index === i));
     const pasted = prize.count - count;
     const percent = total ? new Intl.NumberFormat('zh-TW', {style:'percent', maximumFractionDigits:2}).format(count / total) : '—';
@@ -134,16 +180,57 @@ function updateOdds() {
   document.querySelector('#odds-list').innerHTML = '<div class="board-meta"><span>剩餘 ' + total +
     '／' + capacity(state.active) + ' 張</span><span>開出的半券會貼在對應獎項</span></div>' + rows;
 }
+function poolSkin(id) {
+  const info = poolInfo(id);
+  if (!info.color) return '';
+  return '--daily-color:' + info.color + ';--box-front-art:url(' + asset(info.art) +
+    ');--ticket-cover-art:url(' + asset(info.prizes[7].art) + ');--ticket-back-art:url(' + asset(info.prizes[6].art) + ')';
+}
+function poolLink(id, label = '進入獎池') {
+  return '<button class="primary" data-action="pool" data-pool="' + id + '">' + label + '</button>';
+}
+function poolCard(id, featured = false) {
+  const info = poolInfo(id);
+  const preview = info.prizes.map(prize => '<li>' + image(prize.art,prize.name) + '</li>').join('');
+  return '<article class="pool-card' + (featured ? ' daily-feature' : '') + '" data-pool="' + themeId(id) +
+    '" style="' + poolSkin(id) + '">' + image(info.art,info.name) +
+    '<div class="pool-copy"><p class="kicker">剩餘 ' + remaining(id) + '／' + capacity(id) + ' 張</p><h2>' + info.name +
+    '</h2><ul class="pool-prize-preview" aria-label="本池獎品">' + preview + '</ul>' + poolLink(id) + '</div></article>';
+}
 function home() {
-  const cards = Object.entries(pools).map(([id, pool]) => {
-    const preview = pool.prizes.map(prize => '<li>' + image(prize.art, prize.name) + '</li>').join('');
-    return '<article class="pool-card" data-pool="' + id + '">' + image(pool.art, pool.name) +
-      '<div class="pool-copy"><p class="kicker">剩餘 ' + remaining(id) + '／' + capacity(id) + ' 張</p><h2>' + pool.name +
-      '</h2><ul class="pool-prize-preview" aria-label="本池獎品">' + preview +
-      '</ul><button class="primary" data-action="pool" data-pool="' + id + '">進入獎池</button></div></article>';
-  }).join('');
-  const resume = state.pending ? button('resume', '繼續處理「' + pools[state.pending.pool].name + '」的籤票') : '';
-  return '<div class="section-head"><h1>抽獎池</h1></div>' + resume + '<div class="pool-grid">' + cards + '</div>';
+  const resume = state.pending ? button('resume','繼續處理「' + poolInfo(state.pending.pool).name + '」的籤票') : '';
+  return '<div class="section-head"><h1>本日一番賞</h1></div>' + resume + poolCard(daily.id,true) +
+    '<div class="section-head"><h2>常態一番賞</h2></div><div class="pool-grid">' +
+    permanentIds.map(id => poolCard(id)).join('') + '</div>';
+}
+function catalog() {
+  const tile = (id, status, active) => {
+    const info = poolInfo(id);
+    return '<li class="catalog-tile' + (active ? '' : ' catalog-idle') + '">' + image(info.art,info.name) +
+      '<div><small>' + status + '</small><h3>' + info.name + '</h3><p>A 賞 ' + info.prizes[0].name +
+      '</p>' + (active ? poolLink(id,'進入') : '') + '</div></li>';
+  };
+  return '<div class="section-head"><h1>所有一番賞</h1>' + button('home','返回首頁') + '</div>' +
+    '<div class="section-head"><h2>開放中</h2><span>共 4 池</span></div><ul class="catalog-grid">' +
+    tile(daily.id,'本日',true) + permanentIds.map(id => tile(id,'常態',true)).join('') +
+    '</ul><div class="section-head"><h2>備存獎池</h2></div><ul class="catalog-grid">' +
+    reserveIds.filter(id => id !== daily.theme).map(id => tile(id,'未開放',false)).join('') + '</ul>';
+}
+function updateDaily(now = Date.now()) {
+  const next = dailyPool(now);
+  const changed = next.id !== daily.id;
+  daily = next;
+  if (!state.pools[daily.id]) state.pools[daily.id] = freshPool(daily.id);
+  for (const id of Object.keys(state.pools)) {
+    if (id.includes(':') && id !== daily.id && id !== state.active && id !== state.pending?.pool) delete state.pools[id];
+  }
+  return changed;
+}
+function updateCountdown(now = Date.now()) {
+  const seconds = Math.max(0,Math.ceil((daily.next - now) / 1000));
+  document.querySelector('#daily-countdown').textContent = [
+    Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60
+  ].map(value => String(value).padStart(2,'0')).join(':');
 }
 function boxArt() {
   const tickets = Array.from({length:Math.min(12,remaining())}, () =>
@@ -160,7 +247,7 @@ function ticketArt(pending, prize) {
     prize.name + '</strong></div></div><div class="paper-mesh" aria-hidden="true">' + strips + '</div>' +
     '<div class="tear-tab" aria-hidden="true">←</div></div></div>' +
     '<p class="hint" id="tear-hint">' + (pending.locked ? '這張籤票已鎖定，抓住紙片繼續向左拉。' :
-      '從右側紙舌向左拉，掀開粉色紙片。') + '</p>' +
+      '從右側紙舌向左拉，掀開票面。') + '</p>' +
     '<div class="actions">' + (pending.locked ? '' : button('return','放回重抽')) +
     button('reveal','揭開籤票','primary') + '</div>';
 }
@@ -194,29 +281,35 @@ function paintPaper(ticket, progress, lift = 0) {
   }
 }
 function pool() {
-  const selected = pools[state.active];
+  const selected = poolInfo(state.active);
   const pending = state.pending;
   const total = remaining();
+  const isDaily = state.active.includes(':');
+  const closed = isDaily && state.active !== daily.id;
   let content;
   if (pending && pending.pool === state.active) {
     content = ticketArt(pending, selected.prizes[pending.index]);
   } else if (pending) {
-    content = '<p class="hint">你在「' + pools[pending.pool].name + '」還有一張待處理的籤票。</p>' +
+    content = '<p class="hint">你在「' + poolInfo(pending.pool).name + '」還有一張待處理的籤票。</p>' +
       button('resume','回到待開獎的籤票','primary');
   } else if (showResult && current().result !== null) {
     const i = current().result;
     const prize = selected.prizes[i];
     content = '<div class="result"><p class="rank">' + rank(i) + '</p><h2>' + prize.name + '</h2>' +
       image(prize.art,prize.name) + '</div><div class="actions">' + button('odds','看半券貼上獎項板') + button('records','查看獎品紀錄') +
-      (total ? button('again','回到抽獎箱','primary') : button('reset','開啟下一輪','primary')) + '</div>';
+      (closed ? button('home','返回首頁','primary') : total ? button('again','回到抽獎箱','primary') :
+      isDaily ? button('home','返回首頁','primary') : button('reset','開啟下一輪','primary')) + '</div>';
+  } else if (closed) {
+    content = '<h2>這期本日一番賞已結束</h2>' + button('home','查看今天的獎池','primary');
   } else if (!total) {
-    content = '<h2>本輪抽完</h2><p class="hint">' + capacity(state.active) + ' 張籤都開獎了。</p>' + button('reset','開啟下一輪','primary');
+    content = '<h2>本輪抽完</h2><p class="hint">' + capacity(state.active) + ' 張籤都開獎了。</p>' +
+      (isDaily ? button('home','返回首頁','primary') : button('reset','開啟下一輪','primary'));
   } else {
     content = boxArt() + '<p class="hint">' +
       (state.chances ? '在箱內滑動翻籤，點選想抽的那張票' : '等待下一次抽獎機會，仍可滑動翻籤') +
       '</p>' + button('draw','抽一張','primary',!state.chances);
   }
-  return '<section class="game" data-pool="' + state.active + '">' + button('home','‹ 返回獎池','back') +
+  return '<section class="game" data-pool="' + themeId(state.active) + '" style="' + poolSkin(state.active) + '">' + button('home','‹ 返回獎池','back') +
     '<div class="game-head"><div><div class="kicker">剩餘 ' + total + '／' + capacity(state.active) + ' 張</div><h1>' +
     selected.name + '</h1></div>' + button('odds','查看獎項板') + '</div><div class="stage" aria-label="抽獎區">' +
     content + '</div></section>';
@@ -236,9 +329,10 @@ function records() {
 }
 function render() {
   updateWallet();
-  document.querySelector('#home-tab').setAttribute('aria-current', page !== 'records');
+  updateCountdown();
+  document.querySelector('#home-tab').setAttribute('aria-current', page === 'home' || page === 'pool');
   document.querySelector('#records-tab').setAttribute('aria-current', page === 'records');
-  screen.innerHTML = page === 'pool' ? pool() : page === 'records' ? records() : home();
+  screen.innerHTML = page === 'pool' ? pool() : page === 'records' ? records() : page === 'catalog' ? catalog() : home();
   if (dialog.open) updateOdds();
   attachGestures();
 }
@@ -247,8 +341,10 @@ function navigate(next) {
   showResult = false;
   history.replaceState(null, '', '#' + next);
   render();
+  window.scrollTo(0,0);
 }
 function draw(selectedIndex) {
+  if (state.active.includes(':') && state.active !== dailyPool().id) return false;
   const total = remaining();
   if (!state.chances || state.pending || !total) return false;
   let pick = Math.floor(Math.random() * total);
@@ -281,7 +377,7 @@ function reveal() {
   state.pending = null;
   current().result = index;
   showResult = true;
-  state.history.push({index,pool,date:Date.now()});
+  state.history.push({index,pool:themeId(pool),date:Date.now()});
   save();
   const ticket = document.querySelector('#ticket');
   if (!ticket) { render(); return; }
@@ -306,10 +402,13 @@ document.addEventListener('click', event => {
   if (!action || revealing) return;
   accrue();
   switch (action) {
-    case 'home': case 'records': navigate(action); break;
+    case 'home': case 'records': case 'catalog': navigate(action); break;
     case 'pool':
-      if (Object.hasOwn(pools, target.dataset.pool)) state.active = target.dataset.pool;
-      navigate('pool');
+      updateDaily();
+      if (permanentIds.includes(target.dataset.pool) || target.dataset.pool === daily.id) {
+        state.active = target.dataset.pool;
+        navigate('pool');
+      } else render();
       break;
     case 'resume':
       if (state.pending) { state.active = state.pending.pool; navigate('pool'); }
@@ -335,7 +434,7 @@ document.addEventListener('click', event => {
       break;
     case 'reveal': reveal(); return;
     case 'reset':
-      if (!remaining() && !state.pending) { state.pools[state.active] = freshPool(state.active); render(); }
+      if (permanentIds.includes(state.active) && !remaining() && !state.pending) { state.pools[state.active] = freshPool(state.active); render(); }
       break;
   }
   save();
@@ -550,6 +649,12 @@ accrue();
 save();
 render();
 setInterval(() => {
+  const dayChanged = updateDaily();
+  if (dayChanged) {
+    save();
+    if (!revealing && (page !== 'pool' || !state.pending || state.pending.pool !== state.active)) render();
+  }
+  updateCountdown();
   const previous = state.chances;
   accrue();
   if (state.chances !== previous) {

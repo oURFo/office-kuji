@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff5f6">
 <title>上班一番賞</title>
-<link rel="stylesheet" href="style.css?v=snow-120-live">
-<script src="game.js?v=starting-full" defer></script>
+<link rel="stylesheet" href="style.css?v=daily-catalog">
+<script src="game.js?v=daily-catalog" defer></script>
 </head>
 <body>
 <header class="top">
@@ -23,7 +23,9 @@
     <div class="wallet-count"><span>抽獎機會</span> <strong id="count">0</strong><small>／6</small></div>
     <span id="clock"></span>
   </section>
+  <div class="daily-clock"><span>本日一番賞每日 04:00 更新（台灣時間）</span><span>距離換池 <strong id="daily-countdown">--:--:--</strong></span></div>
   <div id="screen"></div>
+  <footer class="site-footer"><button class="soft" data-action="catalog">查看所有一番賞</button></footer>
 </main>
 <dialog id="odds" aria-labelledby="odds-title">
   <div class="dialog-head"><h2 id="odds-title">獎項與機率</h2><button data-action="close" aria-label="關閉">×</button></div>
