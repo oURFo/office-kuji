@@ -74,7 +74,7 @@ const themeId = id => id.split(':').at(-1);
 const poolInfo = id => pools[themeId(id)];
 let daily = dailyPool();
 const interval = 600_000;
-const limit = 6;
+const limit = 24;
 const saleValues = [10,8,6,2,1,1,1,1];
 const decorationShop = {
   star:{name:'金色小星星',price:3},
@@ -100,7 +100,7 @@ const sumStock = stock => stock.reduce((sum, count) => sum + count, 0);
 const capacity = id => sumStock(initialPool(id));
 const freshPool = id => ({stock:initialPool(id), result:null});
 const fresh = () => ({
-  version:saveVersion, chances:limit, since:Date.now(),
+  version:saveVersion, chances:limit, chanceLimit:limit, since:Date.now(),
   pools:Object.fromEntries([...permanentIds,daily.id].map(id => [id,freshPool(id)])),
   active:'work', pending:null, history:[]
 });
@@ -149,6 +149,9 @@ function load() {
     }
     if (!game.pools[daily.id]) game.pools[daily.id] = freshPool(daily.id);
     if (!game.pools[game.active] || !poolInfo(game.active)) game.active = game.pending?.pool ?? 'work';
+    const previousLimit = game.chanceLimit ?? 6;
+    if (previousLimit < limit && game.chances >= previousLimit) game.since = Date.now();
+    game.chanceLimit = limit;
     game.version = saveVersion;
     cabinetItems(game);
     return game;
@@ -167,6 +170,7 @@ let selectedDepth = 'front';
 let decorationNotice = '';
 let cabinetRemoval = null;
 const screen = document.querySelector('#screen');
+document.querySelector('#count-limit').textContent = '／' + limit;
 const dialog = document.querySelector('#odds');
 const sideMenu = document.querySelector('#side-menu');
 const cabinetDialog = document.querySelector('#cabinet-detail');
