@@ -233,7 +233,7 @@ function updateCountdown(now = Date.now()) {
   ].map(value => String(value).padStart(2,'0')).join(':');
 }
 function boxArt() {
-  const tickets = Array.from({length:Math.min(12,remaining())}, () =>
+  const tickets = Array.from({length:Math.min(24,remaining())}, () =>
     '<i class="loose-ticket" aria-hidden="true"></i>').join('');
   return '<button class="box-view" id="box" data-action="draw" aria-label="抽獎箱，滑動翻籤或直接點選一張票">' +
     '<div class="box-model"><div class="box-floor"></div><div class="box-back"></div>' +
@@ -460,22 +460,25 @@ function sound(duration) {
   } catch { /* Animation still works without audio. */ }
 }
 function attachBox(box) {
-  const model = box.querySelector('.box-model');
   const floor = box.querySelector('.box-floor');
   const stock = current().stock.flatMap((count,i) => Array(count).fill(i));
-  const cards = [...box.querySelectorAll('.loose-ticket')].map((element,i) => {
+  const elements = [...box.querySelectorAll('.loose-ticket')];
+  const columns = Math.min(6,Math.ceil(Math.sqrt(elements.length * 1.5)));
+  const rows = Math.ceil(elements.length / columns);
+  const cards = elements.map((element,i) => {
     const pick = Math.floor(Math.random() * stock.length);
     const [prize] = stock.splice(pick,1);
     return {
       element, prize,
-      x:((i % 4) - 1.5) * floor.offsetWidth * .205 + (Math.random() - .5) * 12,
-      z:(Math.floor(i / 4) - 1) * floor.offsetHeight * .27 + (Math.random() - .5) * 13,
-      lift:0, pitch:72 + Math.random() * 24, yaw:Math.random() * 52 - 26,
+      x:((i % columns) - (columns - 1) / 2) * floor.offsetWidth * .84 / columns + (Math.random() - .5) * 6,
+      z:(Math.floor(i / columns) - (rows - 1) / 2) * floor.offsetHeight * .8 / rows + (Math.random() - .5) * 7,
+      lift:0, pitch:78 + Math.random() * 24, yaw:Math.random() * 36 - 18,
       vx:0,vz:0,vy:0,spin:0,twist:0
     };
   });
-  let pointer, pressedCard, dragX, dragY, lastX, lastY, moved, nextSound;
-  let frame, lastFrame = 0;
+  let pointer, pressedCard, startX, startY, lastX, lastY, moved, nextSound;
+  let lastPointerUp = -Infinity;
+  let frame, lastFrame = 0, settleUntil = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function paint(card) {
@@ -519,9 +522,32 @@ function attachBox(box) {
         moving ||= Math.abs(flat - card.pitch) > .35;
       }
       moving ||= card.lift > 0 || Math.abs(card.vx) + Math.abs(card.vz) + Math.abs(card.spin) + Math.abs(card.twist) > .15;
-      paint(card);
     }
-    if (moving) frame = requestAnimationFrame(animate);
+    // Let settled tickets slide apart a little so the box does not collapse into one stack.
+    const gapX = floor.offsetWidth * .13;
+    const gapZ = floor.offsetHeight * .15;
+    for (let i = 0; i < cards.length; i++) {
+      const a = cards[i];
+      if (a.lift > 2) continue;
+      for (let j = i + 1; j < cards.length; j++) {
+        const b = cards[j];
+        if (b.lift > 2) continue;
+        const dx = (a.x - b.x) / gapX;
+        const dz = (a.z - b.z) / gapZ;
+        const separation = Math.hypot(dx,dz);
+        if (separation >= 1) continue;
+        const push = (1 - separation) * .95 * dt;
+        const shiftX = separation ? dx / separation * push : push;
+        const shiftZ = separation ? dz / separation * push : 0;
+        a.x = Math.max(-xLimit,Math.min(xLimit,a.x + shiftX));
+        b.x = Math.max(-xLimit,Math.min(xLimit,b.x - shiftX));
+        a.z = Math.max(-zLimit,Math.min(zLimit,a.z + shiftZ));
+        b.z = Math.max(-zLimit,Math.min(zLimit,b.z - shiftZ));
+        moving ||= push > .12;
+      }
+    }
+    cards.forEach(paint);
+    if (moving && now < settleUntil) frame = requestAnimationFrame(animate);
     else lastFrame = 0;
   }
 
@@ -552,12 +578,36 @@ function attachBox(box) {
   }
   box.drawTicket = () => launch(cards[Math.floor(Math.random() * cards.length)]);
 
+  function findCard(event) {
+    const direct = cards.find(card => card.element === event.target);
+    if (direct) return direct;
+    // A touch just outside a projected edge still belongs to the closest visible ticket.
+    const margin = event.pointerType === 'touch' ? 12 : 6;
+    let closest;
+    let distance = Infinity;
+    for (const card of cards) {
+      const rect = card.element.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      const dx = Math.max(rect.left - event.clientX, event.clientX - rect.right, 0);
+      const dy = Math.max(rect.top - event.clientY, event.clientY - rect.bottom, 0);
+      if (Math.hypot(dx,dy) > margin) continue;
+      const score = Math.hypot(dx,dy) * 2 + Math.hypot(
+        event.clientX - (rect.left + rect.width / 2),
+        event.clientY - (rect.top + rect.height / 2));
+      if (score < distance) {
+        closest = card;
+        distance = score;
+      }
+    }
+    return closest;
+  }
   box.addEventListener('pointerdown', event => {
     if (pointer !== undefined || event.button !== 0 || revealing) return;
-    pressedCard = cards.find(card => card.element === event.target);
+    pressedCard = findCard(event);
     pointer = event.pointerId;
-    dragX = 0; dragY = 0; moved = false; nextSound = 0;
-    lastX = event.clientX; lastY = event.clientY;
+    moved = false; nextSound = 0;
+    startX = lastX = event.clientX;
+    startY = lastY = event.clientY;
     box.setPointerCapture(pointer);
   });
   box.addEventListener('pointermove', event => {
@@ -565,7 +615,8 @@ function attachBox(box) {
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     lastX = event.clientX; lastY = event.clientY;
-    dragX += dx; dragY += dy;
+    const dragX = event.clientX - startX;
+    const dragY = event.clientY - startY;
     if (!moved && Math.hypot(dragX,dragY) < 8) return;
     moved = true;
     if (reduced) return;
@@ -581,25 +632,35 @@ function attachBox(box) {
       card.spin = Math.max(-36,Math.min(36,card.spin + (Math.random() - .5) * force * 2.2));
       card.twist = Math.max(-21,Math.min(21,card.twist + (Math.random() - .5) * force));
     }
+    settleUntil = performance.now() + 1800;
     if (frame === undefined) frame = requestAnimationFrame(animate);
     if (performance.now() > nextSound) { sound(85); nextSound = performance.now() + 160; }
   });
   function settle(event) {
     if (pointer !== event.pointerId) return;
+    const tapped = event.type === 'pointerup' && !moved &&
+      Math.hypot(event.clientX - startX,event.clientY - startY) < 8;
+    const card = pressedCard;
     pointer = undefined;
-    if (event.type !== 'pointerup') pressedCard = undefined;
+    pressedCard = undefined;
+    lastPointerUp = performance.now();
     box.classList.remove('dragging');
     box.style.removeProperty('--yaw');
     box.style.removeProperty('--pitch');
+    if (tapped) {
+      if (card) launch(card);
+      else box.drawTicket();
+    }
   }
   box.addEventListener('pointerup',settle);
   box.addEventListener('pointercancel',settle);
+  box.addEventListener('lostpointercapture',settle);
   box.addEventListener('click',event => {
     event.stopPropagation();
-    if (revealing || (moved && event.detail)) return;
-    if (pressedCard && event.detail) launch(pressedCard);
-    else box.drawTicket();
-    pressedCard = undefined;
+    // The pointer handler has already resolved touch and mouse taps; retain keyboard activation.
+    if (!revealing && !event.pointerType && !event.detail && performance.now() - lastPointerUp > 350) {
+      box.drawTicket();
+    }
   });
 }
 function attachGestures() {
