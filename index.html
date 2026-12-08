@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff5f6">
 <title>上班一番賞</title>
-<link rel="stylesheet" href="style.css?v=cabinet-cutouts">
-<script src="game.js?v=cabinet-cutouts" defer></script>
+<link rel="stylesheet" href="style.css?v=cabinet-editing">
+<script src="game.js?v=cabinet-editing" defer></script>
 </head>
 <body>
 <header class="top">
@@ -38,6 +38,14 @@
 <dialog id="cabinet-detail" aria-labelledby="cabinet-detail-title">
   <div class="dialog-head"><h2 id="cabinet-detail-title">單櫃展示</h2><button data-action="cabinet-detail-close" aria-label="關閉單櫃">×</button></div>
   <div id="cabinet-editor"></div>
+</dialog>
+<dialog id="cabinet-warning" aria-labelledby="cabinet-warning-title" aria-describedby="cabinet-warning-text">
+  <h2 id="cabinet-warning-title">確認</h2>
+  <p id="cabinet-warning-text"></p>
+  <div class="actions">
+    <button class="soft" data-action="cabinet-warning-cancel" autofocus>取消</button>
+    <button class="danger-action" data-action="cabinet-warning-confirm" id="cabinet-warning-confirm">確認</button>
+  </div>
 </dialog>
 <dialog id="odds" aria-labelledby="odds-title">
   <div class="dialog-head"><h2 id="odds-title">獎項與機率</h2><button data-action="close" aria-label="關閉">×</button></div>

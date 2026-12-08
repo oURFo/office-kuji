@@ -165,11 +165,13 @@ let viewedCabinet = null;
 let selectedDecoration = null;
 let selectedDepth = 'front';
 let decorationNotice = '';
+let cabinetRemoval = null;
 const screen = document.querySelector('#screen');
 const dialog = document.querySelector('#odds');
 const sideMenu = document.querySelector('#side-menu');
 const cabinetDialog = document.querySelector('#cabinet-detail');
 const cabinetEditor = document.querySelector('#cabinet-editor');
+const cabinetWarning = document.querySelector('#cabinet-warning');
 const localPreview = location.protocol === 'file:' ||
   ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 
@@ -413,7 +415,8 @@ function decorationPosition(item) {
   return {
     x:item.x ?? [.18,.5,.82][item.spot] ?? .5,
     y:item.y ?? (effect === 'garland' ? .22 : .76),
-    depth:item.depth ?? 'front'
+    depth:item.depth ?? 'front',
+    size:item.size ?? 100
   };
 }
 function cabinetScene(reward,slot,editable = false) {
@@ -421,10 +424,10 @@ function cabinetScene(reward,slot,editable = false) {
   const item = prize ? '<img class="cabinet-object" alt="' + prize.name + '" src="assets/cabinet-cutouts/' +
     prize.art + '.webp">' : '';
   const ornaments = (state.decorations ?? []).map((decoration,index) => {
-    if (decoration.slot !== slot) return '';
+    if (decoration.deleted || decoration.slot !== slot) return '';
     const product = decorationShop[decoration.kind];
-    const {x,y,depth} = decorationPosition(decoration);
-    const style = 'left:' + (x * 100) + '%;top:' + (y * 100) + '%';
+    const {x,y,depth,size} = decorationPosition(decoration);
+    const style = 'left:' + (x * 100) + '%;top:' + (y * 100) + '%;--item-scale:' + size / 100;
     const art = image('decor-' + decoration.kind,editable ? '' : product.name);
     const attrs = ' class="scene-decoration" data-effect="' + (product.effect ?? '') +
       '" data-depth="' + depth + '" style="' + style + '"';
@@ -473,7 +476,7 @@ function renderCabinetDetail() {
     (viewedCabinet % cabinetRows + 1) + ' 格';
   const decorations = state.decorations ?? [];
   const selected = decorations[selectedDecoration];
-  const available = decorations.map((item,index) => ({item,index})).filter(({item}) => item.slot === null);
+  const available = decorations.map((item,index) => ({item,index})).filter(({item}) => !item.deleted && item.slot === null);
   const depths = Object.entries(cabinetDepths).map(([depth,label]) =>
     '<button class="soft decor-depth" data-action="decor-depth" data-depth="' + depth +
     '" aria-pressed="' + (depth === selectedDepth) + '">' + label + '</button>').join('');
@@ -493,13 +496,17 @@ function renderCabinetDetail() {
     return '<button class="soft decor-placed-item" data-action="decor-select" data-item="' + index +
       '" aria-pressed="' + (index === selectedDecoration) + '">' + label + '</button>';
   }).join('');
-  const remove = selected?.slot === viewedCabinet ?
-    '<div class="actions decor-move">' + button('decor-remove','收回「' + decorationShop[selected.kind].name + '」') + '</div>' : '';
+  const size = selected?.slot === viewedCabinet ? decorationPosition(selected).size : null;
+  const edit = size !== null ?
+    '<div class="decor-edit"><label for="decor-size">飾品大小</label><input id="decor-size" type="range" min="50" max="160" step="5" value="' +
+      size + '"><output id="decor-size-value" for="decor-size">' + size + '%</output>' +
+      button('decor-remove','刪除飾品','danger-action') + '</div>' : '';
+  const removePrize = prize ? '<div class="actions prize-removal">' + button('cabinet-reward-remove','移除藏品','danger-action') + '</div>' : '';
   cabinetEditor.innerHTML =
     '<div class="cabinet-preview editable-cabinet" aria-label="櫃內佈置區">' + cabinetScene(reward,viewedCabinet,true) +
     (prize ? '<span class="cabinet-label">' + prize.name + ' · 中層</span>' : '') + '</div>' +
     '<div class="actions decor-spots" aria-label="擺放深度">' + depths + '</div>' +
-    (placed ? '<div class="actions decor-placed" aria-label="櫃內小物">' + placed + '</div>' : '') + remove +
+    (placed ? '<div class="actions decor-placed" aria-label="櫃內小物">' + placed + '</div>' : '') + edit + removePrize +
     '<p class="decor-feedback" role="status">' + (decorationNotice || '拖曳小物，或選取小物後點空位移動。用深度按鈕切換所在層，獎品固定在中層。') +
     '</p>' + inventory + '<div class="section-head decor-shop-heading"><h3>裝飾小物</h3><span>金幣 ' +
     balance + '</span></div>' + options;
@@ -529,11 +536,6 @@ function handleDecoration(target,action) {
       selectedDepth = depth;
       if (current?.slot === slot) current.depth = depth;
       decorationNotice = (current?.slot === slot ? '已移到' : '新小物將放在') + cabinetDepths[depth] + '。';
-    } else if (action === 'decor-remove') {
-      if (current?.slot !== slot) return;
-      current.slot = null;
-      selectedDecoration = null;
-      decorationNotice = '已收回小物，可在其他櫃子重新擺放。';
     } else {
       let decoration;
       if (action === 'decor-buy') {
@@ -543,7 +545,7 @@ function handleDecoration(target,action) {
         decorations.push(decoration);
       } else {
         decoration = decorations[Number(itemId)];
-        if (decoration?.slot !== null) return;
+        if (decoration?.slot !== null || decoration.deleted) return;
       }
       const count = decorations.filter(item => item.slot === slot && decorationPosition(item).depth === selectedDepth).length;
       decoration.x = .5 + (count % 3) * .11 - (count % 2) * .22;
@@ -557,6 +559,76 @@ function handleDecoration(target,action) {
     render();
   });
 }
+function prepareCabinetRemoval(action) {
+  if (!cabinetDialog.open || viewedCabinet === null) return;
+  const slot = viewedCabinet;
+  const reward = cabinetItems(state).get(slot);
+  const decoration = state.decorations?.[selectedDecoration];
+  const removingPrize = action === 'cabinet-reward-remove';
+  if (removingPrize ? !reward : decoration?.slot !== slot) return;
+  cabinetRemoval = removingPrize ? {slot,reward} : {slot,item:selectedDecoration,kind:decoration.kind};
+  document.querySelector('#cabinet-warning-title').textContent = removingPrize ? '移除藏品？' : '刪除飾品？';
+  document.querySelector('#cabinet-warning-text').textContent = removingPrize ?
+    '藏品會回到獎品紀錄。此櫃內的所有飾品都會永久刪除，金幣不會退回。' :
+    '這件飾品會永久刪除，金幣不會退回。';
+  document.querySelector('#cabinet-warning-confirm').textContent = removingPrize ? '確認移除' : '確認刪除';
+  cabinetWarning.showModal();
+}
+function discardDecoration(item) {
+  // Retain the purchase in the ledger so deletion never restores coins.
+  item.deleted = true;
+  item.slot = null;
+}
+function confirmCabinetRemoval() {
+  const request = cabinetRemoval;
+  if (!request || !cabinetWarning.open) return;
+  cabinetRemoval = null;
+  cabinetWarning.close();
+  withLatestRewards(() => {
+    if (!cabinetDialog.open || viewedCabinet !== request.slot) return;
+    const decorations = state.decorations ?? [];
+    if (request.reward) {
+      const reward = cabinetItems(state).get(request.slot);
+      if (!reward || rewardKey(reward) !== rewardKey(request.reward) || reward.date !== request.reward.date) return;
+      delete reward.status;
+      delete reward.slot;
+      for (const item of decorations) {
+        if (item.slot === request.slot) discardDecoration(item);
+      }
+      decorationNotice = '藏品已回到獎品紀錄，此櫃的飾品已刪除。';
+    } else {
+      const item = decorations[request.item];
+      if (!item || item.deleted || item.kind !== request.kind || item.slot !== request.slot) return;
+      discardDecoration(item);
+      decorationNotice = '飾品已刪除，金幣不會退回。';
+    }
+    selectedDecoration = null;
+    save();
+    render();
+  });
+}
+cabinetEditor.addEventListener('input',event => {
+  if (event.target.id !== 'decor-size') return;
+  const size = event.target.valueAsNumber;
+  const sprite = cabinetEditor.querySelector('[data-decoration="' + selectedDecoration + '"]');
+  sprite?.style.setProperty('--item-scale',size / 100);
+  document.querySelector('#decor-size-value').value = size + '%';
+});
+cabinetEditor.addEventListener('change',event => {
+  if (event.target.id !== 'decor-size') return;
+  const size = event.target.valueAsNumber;
+  const index = selectedDecoration;
+  const slot = viewedCabinet;
+  if (!Number.isFinite(size) || size < 50 || size > 160) return;
+  withLatestRewards(() => {
+    const item = state.decorations?.[index];
+    if (!cabinetDialog.open || viewedCabinet !== slot || item?.slot !== slot || item.deleted) return;
+    item.size = size;
+    save();
+    render();
+    document.querySelector('#decor-size')?.focus({preventScroll:true});
+  });
+});
 function selectDecoration(index) {
   const item = state.decorations?.[index];
   if (!item || item.slot !== viewedCabinet) return false;
@@ -798,7 +870,10 @@ document.addEventListener('click', event => {
     case 'menu-close': sideMenu.close(); return;
     case 'cabinet-slot': case 'cabinet-extend': case 'cabinet-zoom': handleCabinet(target,action); return;
     case 'cabinet-detail-close': cabinetDialog.close(); return;
-    case 'decor-select': case 'decor-depth': case 'decor-buy': case 'decor-place': case 'decor-remove':
+    case 'cabinet-reward-remove': case 'decor-remove': prepareCabinetRemoval(action); return;
+    case 'cabinet-warning-cancel': cabinetWarning.close(); return;
+    case 'cabinet-warning-confirm': confirmCabinetRemoval(); return;
+    case 'decor-select': case 'decor-depth': case 'decor-buy': case 'decor-place':
       handleDecoration(target,action); return;
     case 'collect': case 'sell': handleReward(target,action); return;
     case 'pool':
@@ -839,6 +914,9 @@ document.addEventListener('click', event => {
 });
 sideMenu.addEventListener('click',event => {
   if (event.target === sideMenu) sideMenu.close();
+});
+cabinetWarning.addEventListener('close',() => {
+  if (!cabinetWarning.open) cabinetRemoval = null;
 });
 cabinetDialog.addEventListener('close',() => {
   const zoom = screen.querySelector('[data-action="cabinet-zoom"][data-slot="' + viewedCabinet + '"]');
