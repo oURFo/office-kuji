@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff5f6">
 <title>上班一番賞</title>
-<link rel="stylesheet" href="style.css?v=projected-picking">
-<script src="game.js?v=projected-picking" defer></script>
+<link rel="stylesheet" href="style.css?v=collection-coins">
+<script src="game.js?v=collection-coins" defer></script>
 </head>
 <body>
 <header class="top">
@@ -15,6 +15,7 @@
     <nav aria-label="主要導覽">
       <button data-action="home" id="home-tab">抽獎池</button>
       <button data-action="records" id="records-tab">獎品紀錄</button>
+      <button data-action="collection" id="collection-tab">收藏櫃</button>
     </nav>
   </div>
 </header>
@@ -22,6 +23,7 @@
   <section class="wallet" aria-label="抽獎機會">
     <div class="wallet-count"><span>抽獎機會</span> <strong id="count">0</strong><small>／6</small></div>
     <span id="clock"></span>
+    <div class="coin-balance"><span>金幣</span> <strong id="coins" aria-live="polite">0</strong></div>
   </section>
   <div class="daily-clock"><span>本日一番賞每日 04:00 更新（台灣時間）</span><span>距離換池 <strong id="daily-countdown">--:--:--</strong></span></div>
   <div id="screen"></div>

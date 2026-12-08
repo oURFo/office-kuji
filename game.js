@@ -75,6 +75,7 @@ const poolInfo = id => pools[themeId(id)];
 let daily = dailyPool();
 const interval = 600_000;
 const limit = 6;
+const saleValues = [10,8,6,2,1,1,1,1];
 const saveKey = 'office-kuji-v1';
 const saveVersion = 2;
 const oldCapacity = {work:[1,3,6,15,25], tea:[2,4,8,14,22]};
@@ -119,7 +120,7 @@ function load() {
 }
 let state = load();
 const requestedPage = location.hash.slice(1);
-let page = ['home','pool','records','catalog'].includes(requestedPage) ? requestedPage :
+let page = ['home','pool','records','catalog','collection'].includes(requestedPage) ? requestedPage :
   state.pending ? 'pool' : 'home';
 let revealing = false;
 let showResult = false;
@@ -295,8 +296,9 @@ function pool() {
   } else if (showResult && current().result !== null) {
     const i = current().result;
     const prize = selected.prizes[i];
+    const rewardIndex = state.history.findLastIndex(entry => entry.pool === themeId(state.active) && entry.index === i);
     content = '<div class="result"><p class="rank">' + rank(i) + '</p><h2>' + prize.name + '</h2>' +
-      image(prize.art,prize.name) + '</div><div class="actions">' + button('odds','看半券貼上獎項板') + button('records','查看獎品紀錄') +
+      image(prize.art,prize.name) + '</div>' + rewardActions(rewardIndex) + '<div class="actions">' + button('odds','看半券貼上獎項板') + button('records','查看獎品紀錄') +
       (closed ? button('home','返回首頁','primary') : total ? button('again','回到抽獎箱','primary') :
       isDaily ? button('home','返回首頁','primary') : button('reset','開啟下一輪','primary')) + '</div>';
   } else if (closed) {
@@ -314,25 +316,91 @@ function pool() {
     selected.name + '</h1></div>' + button('odds','查看獎項板') + '</div><div class="stage" aria-label="抽獎區">' +
     content + '</div></section>';
 }
+const rewardKey = reward => reward.pool + ':' + reward.index;
+function collected(reward) {
+  return state.history.some(entry => entry.status === 'collected' && rewardKey(entry) === rewardKey(reward));
+}
+function rewardActions(index) {
+  const reward = state.history[index];
+  if (!reward) return '';
+  const value = saleValues[reward.index];
+  if (reward.status === 'collected') return '<p class="reward-status" role="status">已放入收藏櫃</p>';
+  if (reward.status === 'sold') return '<p class="reward-status" role="status">已販售 · 取得 ' + value + ' 金幣</p>';
+  const store = collected(reward) ? '<span class="reward-full">已收藏此款</span>' :
+    '<button class="soft" data-action="collect" data-entry="' + index + '">放入收藏櫃</button>';
+  return '<div class="actions reward-actions">' + store + '<button class="soft sell-reward" data-action="sell" data-entry="' +
+    index + '">販售 +' + value + ' 金幣</button></div>';
+}
 function records() {
-  const list = Object.entries(pools).flatMap(([id, pool]) => pool.prizes.map((prize,i) => {
-    const entries = state.history.filter(entry => entry.pool === id && entry.index === i).reverse();
-    if (!entries.length) return '';
-    return '<details class="entry"><summary>' + image(prize.art,prize.name) +
+  const groups = new Map();
+  state.history.forEach((reward,index) => {
+    const key = rewardKey(reward);
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(index);
+  });
+  const list = Object.entries(pools).flatMap(([id,pool]) => pool.prizes.map((prize,i) => {
+    const entries = groups.get(id + ':' + i);
+    if (!entries) return '';
+    const latest = state.history[entries.at(-1)];
+    return '<details class="entry" data-reward-group="' + id + ':' + i + '"><summary>' + image(prize.art,prize.name) +
       '<div><strong>' + rank(i) + '・' + prize.name + '</strong><small>' + pool.name + ' · 最近 ' +
-      new Date(entries[0].date).toLocaleString('zh-TW') + '</small></div><span class="qty">× ' +
-      entries.length + '</span></summary><ul>' + entries.map(entry =>
-        '<li>' + new Date(entry.date).toLocaleString('zh-TW') + '</li>').join('') + '</ul></details>';
+      new Date(latest.date).toLocaleString('zh-TW') + '</small></div><span class="qty">× ' +
+      entries.length + '</span></summary><ul class="reward-entries">' + entries.slice().reverse().map(index =>
+        '<li><time>' + new Date(state.history[index].date).toLocaleString('zh-TW') + '</time>' +
+        rewardActions(index) + '</li>').join('') + '</ul></details>';
   })).join('');
   return '<div class="section-head"><h2>獎品紀錄</h2><span>共取得 ' + state.history.length +
-    ' 件</span></div><div class="list">' + (list || '<p class="empty">還沒有獎品。開出的獎品會收藏在這裡。</p>') + '</div>';
+    ' 件</span></div><div class="list">' + (list || '<p class="empty">還沒有獎品。開出的獎品會記錄在這裡。</p>') + '</div>';
+}
+function collection() {
+  const shelf = state.history.filter(reward => reward.status === 'collected');
+  const cards = shelf.map(reward => {
+    const pool = poolInfo(reward.pool);
+    const prize = pool.prizes[reward.index];
+    return '<li class="collection-item">' + image(prize.art,prize.name) + '<div><p class="kicker">' +
+      rank(reward.index) + '</p><h3>' + prize.name + '</h3><small>' + pool.name + '</small></div></li>';
+  }).join('');
+  return '<div class="section-head"><h1>收藏櫃</h1><span>已收藏 ' + shelf.length + ' 款</span></div>' +
+    (cards ? '<ul class="collection-grid">' + cards + '</ul>' :
+      '<p class="empty">收藏櫃還是空的。開獎後可將喜歡的獎品放進來。</p>');
+}
+function disposeReward(index,status) {
+  const reward = state.history[index];
+  if (!reward || reward.status || (status === 'collected' && collected(reward))) return;
+  reward.status = status;
+  save();
+}
+function handleReward(target,action) {
+  const index = Number(target.dataset.entry);
+  if (!Number.isInteger(index) || index < 0) return;
+  const expected = state.history[index];
+  if (!expected) return;
+  const group = target.closest('[data-reward-group]')?.dataset.rewardGroup;
+  const apply = () => {
+    // Read the latest save while holding the lock so two tabs cannot sell the same reward twice.
+    try { if (localStorage.getItem(saveKey)) state = load(); } catch {}
+    const reward = state.history[index];
+    if (reward && reward.date === expected.date && rewardKey(reward) === rewardKey(expected)) {
+      disposeReward(index,action === 'collect' ? 'collected' : 'sold');
+    }
+    render();
+    if (group && page === 'records') {
+      const details = [...screen.querySelectorAll('[data-reward-group]')].find(item => item.dataset.rewardGroup === group);
+      if (details) details.open = true;
+    }
+  };
+  if (navigator.locks) void navigator.locks.request(saveKey + ':reward',apply).catch(apply);
+  else apply();
 }
 function render() {
   updateWallet();
   updateCountdown();
+  document.querySelector('#coins').textContent = state.history.reduce((total,reward) =>
+    total + (reward.status === 'sold' ? saleValues[reward.index] : 0),0);
+  document.querySelector('#collection-tab').setAttribute('aria-current', page === 'collection');
   document.querySelector('#home-tab').setAttribute('aria-current', page === 'home' || page === 'pool');
   document.querySelector('#records-tab').setAttribute('aria-current', page === 'records');
-  screen.innerHTML = page === 'pool' ? pool() : page === 'records' ? records() : page === 'catalog' ? catalog() : home();
+  screen.innerHTML = page === 'pool' ? pool() : page === 'records' ? records() : page === 'catalog' ? catalog() : page === 'collection' ? collection() : home();
   if (dialog.open) updateOdds();
   attachGestures();
 }
@@ -402,7 +470,8 @@ document.addEventListener('click', event => {
   if (!action || revealing) return;
   accrue();
   switch (action) {
-    case 'home': case 'records': case 'catalog': navigate(action); break;
+    case 'home': case 'records': case 'catalog': case 'collection': navigate(action); break;
+    case 'collect': case 'sell': handleReward(target,action); return;
     case 'pool':
       updateDaily();
       if (permanentIds.includes(target.dataset.pool) || target.dataset.pool === daily.id) {
