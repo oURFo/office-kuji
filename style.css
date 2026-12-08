@@ -71,9 +71,16 @@ dialog::backdrop{background:#54203870}
 .at-right{transform:translate(-50%,-22%) translateX(calc(var(--box-w) / 2)) rotateY(90deg)}
 .box-floor{width:var(--box-w);height:var(--box-d);background:#a74562 var(--box-wall-art,url(assets/box-wall.webp)) center/cover;filter:brightness(.68);border-radius:6px;transform:translate(-50%,-50%) translateY(calc(var(--wall-h) * .75)) rotateX(90deg)}
 .loose-ticket,.flying-ticket{display:block;border-radius:4px;background:#eab7c5 var(--ticket-cover-art,url(assets/peel-cover.webp)) center/100% 100% no-repeat;box-shadow:1px 3px 5px #6c2d4b72}
-.loose-ticket{width:clamp(26px,calc(var(--box-w) * .165),56px);aspect-ratio:1.65;pointer-events:auto;cursor:pointer;outline:1px solid #fff0e8}
+.loose-ticket{width:clamp(26px,calc(var(--box-w) * .165),56px);aspect-ratio:1.65;outline:1px solid #fff0e8}
 .loose-ticket:nth-of-type(even){outline-color:#fffac9}
-.loose-ticket:hover{outline-color:#a83f65}
+.loose-ticket.is-targeted{outline:2px solid #8f3159;box-shadow:0 0 0 2px #fff,1px 3px 5px #6c2d4b72}
+.box-view.has-target:not(.dragging){cursor:pointer}
+.box-hit-surface{position:absolute;inset:0;z-index:3;touch-action:none}
+.loose-ticket span{position:absolute;width:0;height:0}
+.loose-ticket span:nth-child(1){top:0;left:0}
+.loose-ticket span:nth-child(2){top:0;right:0}
+.loose-ticket span:nth-child(3){bottom:0;right:0}
+.loose-ticket span:nth-child(4){bottom:0;left:0}
 .flying-ticket{position:absolute;z-index:2;pointer-events:none}
 .dragging .box-model{transition:transform .1s ease-out}
 .tear-stage{padding:15px 0 20px;perspective:850px}

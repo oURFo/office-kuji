@@ -234,11 +234,11 @@ function updateCountdown(now = Date.now()) {
 }
 function boxArt() {
   const tickets = Array.from({length:Math.min(24,remaining())}, () =>
-    '<i class="loose-ticket" aria-hidden="true"></i>').join('');
+    '<i class="loose-ticket" aria-hidden="true">' + '<span></span>'.repeat(4) + '</i>').join('');
   return '<button class="box-view" id="box" data-action="draw" aria-label="抽獎箱，滑動翻籤或直接點選一張票">' +
     '<div class="box-model"><div class="box-floor"></div><div class="box-back"></div>' +
     '<div class="box-side at-left"></div><div class="box-side at-right"></div>' + tickets +
-    '<div class="box-front"></div></div></button>';
+    '<div class="box-front"></div></div><span class="box-hit-surface" aria-hidden="true"></span></button>';
 }
 function ticketArt(pending, prize) {
   const strips = '<i></i>'.repeat(56);
@@ -469,14 +469,14 @@ function attachBox(box) {
     const pick = Math.floor(Math.random() * stock.length);
     const [prize] = stock.splice(pick,1);
     return {
-      element, prize,
+      element, prize, corners:[...element.children],
       x:((i % columns) - (columns - 1) / 2) * floor.offsetWidth * .84 / columns + (Math.random() - .5) * 6,
       z:(Math.floor(i / columns) - (rows - 1) / 2) * floor.offsetHeight * .8 / rows + (Math.random() - .5) * 7,
       lift:0, pitch:78 + Math.random() * 24, yaw:Math.random() * 36 - 18,
       vx:0,vz:0,vy:0,spin:0,twist:0
     };
   });
-  let pointer, pressedCard, startX, startY, lastX, lastY, moved, nextSound;
+  let pointer, pressedCard, hoveredCard, startX, startY, lastX, lastY, moved, nextSound;
   let lastPointerUp = -Infinity;
   let frame, lastFrame = 0, settleUntil = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -578,32 +578,57 @@ function attachBox(box) {
   }
   box.drawTicket = () => launch(cards[Math.floor(Math.random() * cards.length)]);
 
+  function highlight(card) {
+    if (card === hoveredCard) return;
+    hoveredCard?.element.classList.remove('is-targeted');
+    hoveredCard = card;
+    hoveredCard?.element.classList.add('is-targeted');
+    box.classList.toggle('has-target',Boolean(card));
+  }
   function findCard(event) {
-    const direct = cards.find(card => card.element === event.target);
-    if (direct) return direct;
-    // A touch just outside a projected edge still belongs to the closest visible ticket.
+    const x = event.clientX;
+    const y = event.clientY;
     const margin = event.pointerType === 'touch' ? 12 : 6;
-    let closest;
-    let distance = Infinity;
+    let hit, closest;
+    let hitDepth = -Infinity;
+    let nearest = Infinity;
     for (const card of cards) {
       const rect = card.element.getBoundingClientRect();
-      if (!rect.width || !rect.height) continue;
-      const dx = Math.max(rect.left - event.clientX, event.clientX - rect.right, 0);
-      const dy = Math.max(rect.top - event.clientY, event.clientY - rect.bottom, 0);
+      const dx = Math.max(rect.left - x, x - rect.right, 0);
+      const dy = Math.max(rect.top - y, y - rect.bottom, 0);
       if (Math.hypot(dx,dy) > margin) continue;
-      const score = Math.hypot(dx,dy) * 2 + Math.hypot(
-        event.clientX - (rect.left + rect.width / 2),
-        event.clientY - (rect.top + rect.height / 2));
-      if (score < distance) {
+      const points = card.corners.map(corner => corner.getBoundingClientRect());
+      let left = false, right = false;
+      let edgeDistance = Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i];
+        const b = points[(i + 1) % points.length];
+        const vx = b.left - a.left;
+        const vy = b.top - a.top;
+        const px = x - a.left;
+        const py = y - a.top;
+        const cross = vx * py - vy * px;
+        left ||= cross > .05;
+        right ||= cross < -.05;
+        const length = vx * vx + vy * vy;
+        const along = length ? Math.max(0,Math.min(1,(px * vx + py * vy) / length)) : 0;
+        edgeDistance = Math.min(edgeDistance,Math.hypot(px - along * vx,py - along * vy));
+      }
+      if (left !== right) {
+        const depth = card.z * .5 + card.lift * .87 + card.x * .16;
+        if (depth > hitDepth) { hit = card; hitDepth = depth; }
+      }
+      if (edgeDistance <= margin && edgeDistance < nearest) {
         closest = card;
-        distance = score;
+        nearest = edgeDistance;
       }
     }
-    return closest;
+    return hit ?? closest;
   }
   box.addEventListener('pointerdown', event => {
     if (pointer !== undefined || event.button !== 0 || revealing) return;
     pressedCard = findCard(event);
+    highlight(pressedCard);
     pointer = event.pointerId;
     moved = false; nextSound = 0;
     startX = lastX = event.clientX;
@@ -611,7 +636,12 @@ function attachBox(box) {
     box.setPointerCapture(pointer);
   });
   box.addEventListener('pointermove', event => {
-    if (event.pointerId !== pointer || revealing) return;
+    if (revealing) return;
+    if (pointer === undefined) {
+      if (event.pointerType !== 'touch') highlight(findCard(event));
+      return;
+    }
+    if (event.pointerId !== pointer) return;
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     lastX = event.clientX; lastY = event.clientY;
@@ -619,6 +649,7 @@ function attachBox(box) {
     const dragY = event.clientY - startY;
     if (!moved && Math.hypot(dragX,dragY) < 8) return;
     moved = true;
+    highlight(undefined);
     if (reduced) return;
     box.classList.add('dragging');
     box.style.setProperty('--yaw', Math.max(-15,Math.min(15,dragX / 6)) + 'deg');
@@ -647,12 +678,14 @@ function attachBox(box) {
     box.classList.remove('dragging');
     box.style.removeProperty('--yaw');
     box.style.removeProperty('--pitch');
+    if (!tapped || event.pointerType === 'touch') highlight(undefined);
     if (tapped) {
       if (card) launch(card);
       else box.drawTicket();
     }
   }
   box.addEventListener('pointerup',settle);
+  box.addEventListener('pointerleave', () => highlight(undefined));
   box.addEventListener('pointercancel',settle);
   box.addEventListener('lostpointercapture',settle);
   box.addEventListener('click',event => {
