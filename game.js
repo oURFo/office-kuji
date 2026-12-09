@@ -42,7 +42,18 @@ const reserve = {
   book:['貓頭鷹圖書館','#eadeec',['閱讀貓頭鷹娃娃','花布書套','貓頭鷹陶瓷杯','布製書籤組','迷你書本鑰匙圈','眼鏡琺瑯徽章','圖書館紙膠帶','貓頭鷹貼紙組']],
   lemon:['檸檬汽水攤','#f1edcc',['檸檬小雞娃娃','檸檬水玻璃壺','檸檬切片玻璃杯','柑橘收納袋','檸檬鑰匙圈','汽水瓶徽章','檸檬紙膠帶','柑橘貼紙組']],
   moon:['月兔祭典','#e7ddf4',['賞月兔兔娃娃','月兔小夜燈','月餅陶瓷盤','淡紫月亮袋','星兔鑰匙圈','月餅琺瑯徽章','夜空紙膠帶','祭典貼紙組']],
-  garden:['街角花店','#f0ddd5',['雛菊小貓娃娃','鬱金香陶瓷花器','花灑造型杯','植物圖案手提袋','鬱金香鑰匙圈','雛菊琺瑯徽章','植物紙膠帶','花店貼紙組']]
+  garden:['街角花店','#f0ddd5',['雛菊小貓娃娃','鬱金香陶瓷花器','花灑造型杯','植物圖案手提袋','鬱金香鑰匙圈','雛菊琺瑯徽章','植物紙膠帶','花店貼紙組']],
+  rail:['山城鐵道','#dce9db',['山城列車比例模型','月台琺瑯時鐘','列車長公仔','車票帆布收納袋','蒸汽火車鑰匙圈','鐵道號誌徽章','路線圖紙膠帶','鐵道貼紙組']],
+  robot:['復古機器人工坊','#d5eee7',['復古機器人可動公仔','機器人桌燈','迷你工具盒','機器人工具包','齒輪鑰匙圈','機器人徽章','齒輪紙膠帶','工坊貼紙組']],
+  coffee:['晨間咖啡吧','#f1dfd0',['奶油白滴漏咖啡機','復古手搖磨豆機','焦糖濃縮咖啡杯盤組','濾紙收納布袋','咖啡豆鑰匙圈','濃縮咖啡徽章','咖啡紙膠帶','咖啡吧貼紙組']],
+  space:['登月任務','#dce4f5',['登月艇地景模型','火箭造型夜燈','太空鼠公仔','星系筆袋','人造衛星鑰匙圈','登月紀念徽章','軌道紙膠帶','太空任務貼紙組']],
+  music:['街角唱片行','#f0dce6',['蜜桃粉手提黑膠唱盤','奶油白迷你藍牙喇叭','迷你唱片展示架','音符手提袋','黑膠鑰匙圈','耳機徽章','五線譜紙膠帶','唱片行貼紙組']],
+  dino:['恐龍博物館','#dde9dd',['三角龍地景模型','琥珀化石擺件','幼龍公仔','化石圖案收納袋','菊石鑰匙圈','恐龍琺瑯徽章','化石紙膠帶','史前動物貼紙組']],
+  toast:['奶油吐司廚房','#f6e9c9',['奶油黃雙槽烤麵包機','陶瓷奶油保鮮盤','吐司造型餐盤','格紋隔熱手套','奶油鑰匙圈','麵包琺瑯徽章','吐司紙膠帶','早餐貼紙組']],
+  festival:['夜祭狐町','#eddae3',['祭典和服狐公仔','迷你鳥居模型','紙燈籠擺件','靛藍束口袋','白狐鑰匙圈','團扇琺瑯徽章','祭典紙膠帶','狐町貼紙組']],
+  greenhouse:['玻璃溫室','#e0ead7',['玻璃溫室建築模型','桌上型植物生長燈','陶瓷仙人掌盆','園藝手套組','澆水壺鑰匙圈','蕨葉徽章','植物紙膠帶','溫室貼紙組']],
+  cinema:['週末小電影院','#f4dfd7',['奶油白迷你投影機','復古電影院招牌燈','爆米花攤車公仔','爆米花收納袋','底片盤鑰匙圈','電影票徽章','底片紙膠帶','電影貼紙組']]
+
 };
 const reserveIds = Object.keys(reserve);
 for (const [id,[name,color,names]] of Object.entries(reserve)) {
@@ -52,8 +63,10 @@ for (const [id,[name,color,names]] of Object.entries(reserve)) {
 const dayMs = 86_400_000;
 // Taipei 04:00 is 20:00 UTC on the previous calendar day.
 const dayOffset = 4 * 3_600_000;
-function dailyOrder(cycle) {
-  const order = [...reserveIds];
+const reserveExpansionDay = Math.floor((Date.parse('2026-12-10T04:00:00+08:00') + dayOffset) / dayMs);
+const originalReserveIds = reserveIds.slice(0,10);
+function dailyOrder(cycle,ids) {
+  const order = [...ids];
   let seed = (Math.imul(cycle ^ 0x7f4a7c15,0x85ebca6b) | 1) >>> 0;
   for (let i = order.length - 1; i > 0; i--) {
     seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
@@ -64,10 +77,17 @@ function dailyOrder(cycle) {
 }
 function dailyPool(now = Date.now()) {
   const day = Math.floor((now + dayOffset) / dayMs);
-  const cycle = Math.floor(day / reserveIds.length);
-  const order = dailyOrder(cycle);
-  if (order[0] === dailyOrder(cycle - 1).at(-1)) [order[0],order[1]] = [order[1],order[0]];
-  const theme = order[day - cycle * reserveIds.length];
+  const expanded = day >= reserveExpansionDay;
+  const ids = expanded ? reserveIds : originalReserveIds;
+  const elapsed = expanded ? day - reserveExpansionDay : day;
+  const cycle = Math.floor(elapsed / ids.length);
+  const seed = expanded ? reserveExpansionDay + cycle : cycle;
+  const order = dailyOrder(seed,ids);
+  const previous = expanded && cycle === 0
+    ? dailyPool((reserveExpansionDay - 1) * dayMs - dayOffset).theme
+    : dailyOrder(seed - 1,ids).at(-1);
+  if (order[0] === previous) [order[0],order[1]] = [order[1],order[0]];
+  const theme = order[elapsed - cycle * ids.length];
   return {id:day + ':' + theme,theme,next:(day + 1) * dayMs - dayOffset};
 }
 const themeId = id => id.split(':').at(-1);
