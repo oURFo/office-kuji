@@ -81,6 +81,7 @@ for (const [id,[name,color,names]] of Object.entries(reserve)) {
   pools[id] = {name,color,art:'daily-' + id + '-cover',prizes:names.map((name,i) =>
     ({name,count:dailyCounts[i],art:'daily-' + id + '-' + (i + 1)}))};
 }
+pools.bakery.prizes[2].cabinetArt = 'daily-bakery-3-v2';
 const dayMs = 86_400_000;
 // Taipei 04:00 is 20:00 UTC on the previous calendar day.
 const dayOffset = 4 * 3_600_000;
@@ -467,7 +468,7 @@ function decorationPosition(item) {
 function cabinetScene(reward,slot,editable = false) {
   const prize = reward && poolInfo(reward.pool).prizes[reward.index];
   const item = prize ? '<img class="cabinet-object" alt="' + prize.name + '" src="assets/cabinet-cutouts/' +
-    prize.art + '.webp">' : '';
+    (prize.cabinetArt ?? prize.art) + '.webp">' : '';
   const ornaments = (state.decorations ?? []).map((decoration,index) => {
     if (decoration.deleted || decoration.slot !== slot) return '';
     const product = decorationShop[decoration.kind];
